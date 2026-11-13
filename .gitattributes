@@ -1,0 +1,16 @@
+# Normalize line endings to LF in the repository
+* text=auto eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+
+# Lockfile: don't show diffs by default, treat as generated
+pnpm-lock.yaml -diff linguist-generated=true
+src/lib/db/types.ts linguist-generated=true

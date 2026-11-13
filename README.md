@@ -1,0 +1,80 @@
+# Plata
+
+**A mobile-first personal finance app that simulates your real bank products, so your balances match your bank without bank sync.**
+
+> 🚧 **Status:** in early development. Currently working on **M0 — Skeleton**. See the [roadmap](#roadmap).
+
+Most budgeting apps either cost money for the useful parts or treat every account as a plain number. Plata models how each product actually behaves:
+
+- a savings pocket that pays **9.35 % E.A. daily** gets its interest posted every night;
+- a credit card that defers purchases to **12 installments** shows the interest that's accruing before the statement even closes;
+- a Colombian account that isn't exempt from the **4×1000 tax** gets the fee added to every outflow.
+
+You type the real balance once in a while, Plata shows the difference, and you can see the math behind every automatic transaction.
+
+## Features (v1 plan)
+
+- **3-second quick-add:** amount → category → save, with a calculator-style keypad.
+- **Every product, any currency:** savings, wallets, credit cards, loans, CDTs, investments, cash. COP, USD, EUR and more, with daily FX rates.
+- **Product engines:** daily interest from an E.A. rate, card installments and statement interest, 4×1000 (GMF).
+- **Reconcile instead of sync:** enter the real balance and Plata posts an adjustment.
+- **Plan & track budget:** assign income as it arrives, track spending by category, a "safe to spend today" number, and a check that your card payments are covered.
+- **Installable PWA:** add to the iPhone home screen; works on desktop too.
+- **Private by design:** row-level security per user, no bank credentials ever stored.
+
+Full scope and math: [`docs/SPEC.md`](docs/SPEC.md).
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Language | TypeScript (strict) |
+| Web app | Next.js (App Router), React Server Components |
+| UI | Tailwind CSS, shadcn/ui, Motion |
+| Database & auth | Supabase (Postgres + Row Level Security + Auth) |
+| Validation & math | zod, decimal.js |
+| Tests | Vitest, Playwright |
+| Hosting | Vercel (+ Vercel Cron for nightly engines) |
+
+Why these: [ADR 0001](docs/adr/0001-tech-stack.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["Next.js PWA<br/>(quick-add, budget, accounts)"] -->|server actions| DB[(Supabase Postgres<br/>ledger + RLS)]
+  CRON["Nightly job<br/>Vercel Cron"] --> ENG
+  ENG["Finance engine<br/>src/lib/finance<br/>(pure TypeScript)"] -->|engine transactions| DB
+  DB -->|transactions| ENG
+  FX["FX rates<br/>(TRM + others)"] --> CRON
+```
+
+- **The ledger is the source of truth.** Balances are always computed from transactions; nothing stores a balance. See [ADR 0002](docs/adr/0002-money-as-integer-minor-units.md).
+- **The finance engine is pure TypeScript** with no framework imports, so it's fully unit-tested and can be reused by a future native app.
+- **Engine postings are idempotent:** each automatic transaction has a deterministic key, so re-running the nightly job changes nothing.
+
+## Roadmap
+
+| Milestone | Scope | Status |
+|---|---|---|
+| **M0 — Skeleton** | Next.js + Supabase + auth + RLS, deployed, installable PWA, CI | 🔨 In progress |
+| **M1 — Ledger** | Accounts, categories, labels, transactions, quick-add, transfers, FX | ⏳ Planned |
+| **M2 — Engines** | Savings interest, credit card engine, GMF, nightly job, reconcile | ⏳ Planned |
+| **M3 — Budget** | Plan & track budget, expected income, safe-to-spend, dashboard | ⏳ Planned |
+| **M4 — Polish** | Onboarding, i18n, invites, privacy, account deletion | ⏳ Planned |
+
+Later: recurring payments, statement import, Apple Pay shortcut, bill splitting, bank sync via an aggregator. Details in [SPEC §3.2](docs/SPEC.md#32-explicitly-out-of-v1-roadmap).
+
+## Getting started
+
+> Setup instructions will be added when M0 is complete.
+
+## Project docs
+
+- [Product & technical spec](docs/SPEC.md)
+- [Architecture decision records](docs/adr/)
+- [Git workflow](docs/GIT_WORKFLOW.md): branches, commits, PRs and releases
+
+## License
+
+All rights reserved for now. A license will be chosen before the first public release.
