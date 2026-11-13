@@ -1,0 +1,293 @@
+# Plata — Product & Technical Spec (v1)
+
+> Working name: **Plata**. Rename freely; nothing in the code should hard-code it except `src/config/app.ts`.
+> Last updated: 2026-11-08. Owner: Juan Miguel Páez. Architecture decisions: `docs/adr/`.
+
+## 1. Product in one paragraph
+
+A mobile-first personal finance web app (installable PWA, iPhone first, works on desktop) where each user mirrors **all** their financial products — savings accounts, digital wallets, credit cards, loans, CDTs, investments, in any currency — and the app **simulates how each product behaves** (daily interest, card installments and statement interest, GMF) so the in-app balance matches the real bank balance. Budgeting uses a "plan & track" method that works with irregular income and heavy credit-card use. Adding an expense must take ~3 seconds. Multi-user with sign-in so friends can use it; each user's data is fully private.
+
+**Not a bank. No money movement. No bank credentials stored. No bank sync in v1.**
+
+## 2. Principles
+
+1. **Fast capture beats features.** If quick-add is slow, nothing else matters.
+2. **The ledger is the truth.** Balances are always derived from transactions. Engines *generate* transactions; they never mutate balances directly.
+3. **Explainable money.** Every automatic transaction (interest, fee, installment) links to the rule that produced it, and the UI can show the math.
+4. **Reconcile, don't sync.** The user types the real bank balance; the app shows the difference and posts an adjustment.
+5. **Generic first, presets second.** Any institution, any currency, any product. Colombian presets (BBVA, Nu, Bancolombia, Nequi…) only pre-fill fields.
+
+## 3. v1 scope
+
+### 3.1 In scope
+
+| Area | Feature |
+|---|---|
+| Auth | Supabase Auth: Google OAuth + email magic link. Invite code gate for early users. |
+| Onboarding | Pick base currency (default COP), locale (default es-CO), timezone (default America/Bogota). Create first accounts from presets. Seed default categories. |
+| Accounts | All types (§5.2). Any currency. Archive (soft delete). Reorder. Optional institution preset for logo/color. |
+| Transactions | Expense, income, transfer (same- and cross-currency), adjustment, engine-generated (interest, fee, installment interest). Edit, delete, duplicate. Notes. |
+| Categories | User-defined, kind `income` or `expense`, two levels (parent → child). Icon + color. Seeded defaults. |
+| Labels | Free-form, many per transaction. Filter and report by label. |
+| Quick-add | Number pad first, category chips by frequency, default account = last used, ≤ 3 taps (§8.1). |
+| Savings engine | Daily interest from E.A. rate with configurable day-count, payout frequency, rounding, withholding, rate history (§6.2). |
+| Credit card engine | Statement day, due day, rate history, per-purchase installments, interest from purchase date to statement date, statement projection, "interest leak" alert (§6.3). |
+| GMF (4×1000) | Per-account `gmf_exempt` flag; auto-generated fee on outflows from non-exempt COP accounts (§6.4). |
+| Other types | Loan, CDT, investment, cash, other → **manual-balance** accounts in v1 (balance changes via transactions and reconcile only). |
+| Reconcile | Enter real balance → show diff → post `adjustment` transaction. Last-reconciled date per account. |
+| Multi-currency | Per-account currency, per-user base currency, daily FX rates, cross-currency transfers store both legs (§7). |
+| Budget | "Plan & track" monthly budget (§9): assign received income, expected income items, category progress, safe-to-spend, card coverage check. |
+| Dashboard | Net worth (base currency), accounts by group, budget summary, upcoming card due dates. |
+| PWA | Manifest, icons, standalone display, splash, dark mode, iOS safe areas. |
+| i18n | UI strings in `es-CO` (default) and `en`. Number/date formatting by locale. |
+| Legal | Privacy policy + terms page (Ley 1581 de 2012). Account deletion that wipes all user data. |
+
+### 3.2 Explicitly out of v1 (roadmap)
+
+- **v2:** recurring/planned transactions; loan amortization engine; CDT engine; envelope rollover & savings goals; CSV/XLSX statement import with dedupe; Apple Pay Shortcut endpoint (`POST /api/quick-add` with personal token); natural-language quick-add (`25k almuerzo nequi`); push notifications (due dates, budget alerts); offline queue for quick-add; card late-payment (mora) interest; Sign in with Apple.
+- **v3:** bank-alert email parsing; shared groups & bill splitting; investments price feeds; MCP server / public API; bank sync via aggregator (Belvo) behind a provider interface; native app (Expo) reusing `src/lib/finance`.
+
+## 4. Milestones
+
+Each milestone ends with something usable and deployed, a GitHub milestone with its issues closed, and a release tag (see `docs/GIT_WORKFLOW.md` §5).
+
+| # | Name | Done when | Release |
+|---|---|---|---|
+| M0 | Skeleton | Next.js + Supabase + auth + RLS + deploy to Vercel + PWA installable on iPhone. CI (GitHub Actions) runs lint, typecheck, test on every PR. | `v0.1.0` |
+| M1 | Ledger | Accounts, categories, labels, transactions, quick-add, transfers (incl. cross-currency), FX rates, balances, account list. | `v0.2.0` |
+| M2 | Engines | `src/lib/finance` money/rate utils, savings engine, card engine + statement view, GMF, nightly posting job, reconcile. BBVA fixture test passes. | `v0.3.0` |
+| M3 | Budget | Budget months, assignments, expected income, safe-to-spend, card coverage, dashboard. | `v0.4.0` |
+| M4 | Polish & friends | Onboarding presets, i18n complete, interest-leak alert, invite codes, privacy page, account deletion, Lighthouse PWA pass. | `v1.0.0` |
+
+**Suggested M0 issues (one branch + PR each):**
+1. `chore/m0-scaffold`: Next.js + TypeScript strict + Tailwind + ESLint + Vitest, pnpm scripts (`lint`, `typecheck`, `test`). `create-next-app` refuses a non-empty folder, so scaffold into a temporary directory and move the files in, keeping this repo's `README.md`, `.gitignore` (merge entries) and docs.
+2. `ci/m0-github-actions`: workflow running `pnpm lint`, `pnpm typecheck`, `pnpm test` on pull requests to `main`.
+3. `feat/m0-supabase`: Supabase CLI, local config, first migration (`profiles` + shared `updated_at` trigger + RLS), typed clients.
+4. `feat/m0-auth`: Google + magic-link sign-in, protected `(app)` routes, sign-out.
+5. `feat/m0-pwa`: manifest, icons, iOS meta tags, safe areas, dark mode shell with bottom tab bar.
+6. `chore/m0-deploy`: Vercel project, environment variables, preview deploys per PR.
+
+## 5. Data model
+
+All tables have `id uuid pk default gen_random_uuid()`, `user_id uuid not null references auth.users on delete cascade`, `created_at`, `updated_at`. **RLS on every table:** `user_id = auth.uid()` for select/insert/update/delete. Exception: `fx_rates` and `institution_presets` are global read-only.
+
+### 5.1 Money representation
+
+- Amounts are `bigint` **minor units** of the row's currency (ISO 4217 exponent: COP = 2, USD = 2, JPY = 0). `1.234.567,89 COP` → `123456789`.
+- Every amount column has a sibling `currency char(3)` or inherits it from its account.
+- Rates are `numeric(12,8)` as decimal fractions (`0.0935` = 9.35 % E.A.). Never floats in TS — use `decimal.js`.
+- Sign convention: in `transactions.amount_minor`, **positive = money into the account, negative = out**. Credit card balances are therefore negative when you owe money.
+
+### 5.2 Tables
+
+```sql
+profiles            (user_id pk, display_name, base_currency char(3), locale, timezone, invite_code_used)
+
+accounts            (name, type account_type, currency char(3), institution text null,
+                     preset_code text null, color, icon, sort_order int, archived_at,
+                     opening_balance_minor bigint, opening_date date,
+                     gmf_exempt bool default true,
+                     last_reconciled_at timestamptz null,
+                     engine_settings jsonb not null default '{}')   -- validated by zod per type
+-- account_type: cash | savings | checking | wallet | credit_card | loan | cdt | investment | other
+
+account_rates       (account_id, rate_ea numeric(12,8), effective_from date)  -- rate history
+                     unique (account_id, effective_from)
+
+categories          (name, kind ('income'|'expense'), parent_id null, icon, color,
+                     is_fixed bool default false,   -- fixed vs flexible (safe-to-spend)
+                     is_system bool default false,  -- e.g. "Interest & fees", "Adjustments"
+                     archived_at)
+
+labels              (name, color)  unique (user_id, lower(name))
+
+transactions        (account_id, date date,               -- local date in user timezone
+                     amount_minor bigint, kind tx_kind,
+                     category_id null, note text null, merchant text null,
+                     transfer_group_id uuid null,         -- links both legs of a transfer
+                     fx_rate numeric(20,10) null,         -- for cross-currency legs
+                     source ('user'|'engine'|'reconcile'),
+                     engine_key text null,                -- idempotency for engine rows
+                     parent_tx_id uuid null)              -- e.g. GMF fee → its outflow
+                     unique (account_id, engine_key) where engine_key is not null
+-- tx_kind: expense | income | transfer | adjustment | interest | fee | installment_interest
+
+transaction_labels  (transaction_id, label_id)  pk(transaction_id, label_id)
+
+card_purchases      (transaction_id pk, installments int,           -- 1..48
+                     rate_ea_at_purchase numeric(12,8),
+                     method ('fixed_principal'|'french') default 'fixed_principal',
+                     is_international bool default false)
+
+expected_income     (date date, amount_minor bigint, currency, account_id null,
+                     category_id null, note, status ('expected'|'received'|'cancelled'),
+                     received_tx_id null)
+
+budget_months       (month char(7) 'YYYY-MM')  unique (user_id, month)
+budget_assignments  (budget_month_id, category_id, amount_minor bigint)  -- base currency
+                     unique (budget_month_id, category_id)
+
+fx_rates            (date date, quote char(3), rate_per_usd numeric(20,10))  -- global
+                     pk (date, quote)
+
+institution_presets (code pk, name, country, color, logo_url, defaults jsonb)  -- global
+```
+
+### 5.3 `engine_settings` per account type (zod-validated)
+
+```ts
+savings | checking | wallet: {
+  interest_enabled: boolean
+  day_count: 365 | 360            // default 365
+  payout: 'daily' | 'monthly'     // Nu cajitas = daily
+  payout_day?: number             // 1..31, when payout = 'monthly'
+  rounding: 'per_posting' | 'per_day'
+  withholding_rate?: number       // retención en la fuente on interest, e.g. 0.07; default 0
+}
+
+credit_card: {
+  credit_limit_minor: number
+  statement_day: number           // día de corte, e.g. 30 (clamp to month end)
+  due_day: number                 // fecha límite, e.g. 15 (next month)
+  default_installments: number    // BBVA default seen: 12
+  default_installments_international?: number  // BBVA: 36
+  installment_method: 'fixed_principal' | 'french'   // TODO verify per bank
+  interest_day_count: 365 | 360   // default 365
+  interest_count_inclusive: boolean // default true (see §6.3 fixture)
+  card_last4?: string             // display only, 4 digits max
+}
+```
+
+## 6. Finance engine (`src/lib/finance`)
+
+Pure TypeScript. **No imports from Next, React, Supabase, or `Date.now()`.** Inputs in, transactions-to-post out. Fully unit-tested.
+
+### 6.1 Rate conversions
+
+Effective annual (E.A.) to periodic:
+
+$$i_d = (1 + \text{EA})^{1/B} - 1 \qquad i_m = (1 + \text{EA})^{1/12} - 1$$
+
+where $B$ is the account's day count (365 or 360). Colombian statements also quote **M.V.** (mensual vencida), the monthly nominal rate: $\text{EA} = (1 + i_{MV})^{12} - 1$. Provide `eaToDaily`, `eaToMonthly`, `mvToEa`, `eaToMv`.
+
+### 6.2 Savings interest
+
+For each local day $t$ with end-of-day balance $S_t > 0$ and rate $\text{EA}_t$ in effect that day (from `account_rates`):
+
+$$I_t = S_t \cdot i_d(\text{EA}_t)$$
+
+- `payout = 'daily'`: post `interest` transaction each day, amount rounded per `rounding`; the next day's balance includes it (daily compounding).
+- `payout = 'monthly'`: accrue unrounded $\sum I_t$ and post once on `payout_day`.
+- If `withholding_rate > 0`: post a linked `fee` transaction of $-\text{round}(I \cdot w)$ with `parent_tx_id` = the interest row.
+- Rounding: half-up to the currency's minor unit. Keep the unrounded remainder per account so drift doesn't accumulate (`engine_key = interest:YYYY-MM-DD`).
+
+**Example (test fixture):** 2.000.000 COP at 9,35 % E.A., B = 365 → $i_d \approx 0.00024492$ → ≈ **489,83 COP/day**.
+
+### 6.3 Credit card
+
+Cycle: purchases dated in $(\text{prev\_statement}, \text{statement}]$ belong to that statement. Due date = `due_day` of the following month.
+
+**Per purchase** with $n$ installments, amount $P$, rate $\text{EA}_p$ at purchase date:
+
+- $n = 1$: no interest if the statement is paid in full by the due date.
+- $n > 1$: interest accrues daily from purchase date to statement date, **even before the first installment is billed** (installment shows as `00 DE n`):
+
+$$I_{\text{cycle}} = \sum_p P_p \cdot i_d(\text{EA}_p) \cdot d_p, \qquad d_p = (\text{statement} - \text{purchase}) + [\text{inclusive}]$$
+
+- From the next cycle, installment $k$ is billed. `fixed_principal`: principal $P/n$ plus interest on the remaining principal for the cycle's days. `french`: $C = P\dfrac{i_m}{1-(1+i_m)^{-n}}$. **Which one BBVA uses is unverified** — keep it configurable and add a fixture once a statement with `01 DE 12` lines exists.
+
+**Statement projection:**
+- `pago_total` = all outstanding principal + cycle interest + fees.
+- `pago_minimo` = installments due this cycle + cycle interest + fees + 1-installment charges.
+- Card payments are `transfer` transactions from a cash account into the card (not expenses).
+- Interest posts as `installment_interest` on the statement date, category = system "Interest & fees", `engine_key = card_interest:YYYY-MM`.
+
+**Fixture — real BBVA Visa statement (corte 30-09-2026, tasa 29,21 % E.A.):** purchases (day of Sept, COP): 4:110000, 5:13750, 5:7450, 9:24640, 9:40850, 12:12100, 12:3915, 13:79500, 13:85000, 13:6698, 19:4904, 20:7917, 21:54915, 22:53604, 24:32000, 27:7980, 27:4990 — all at 12 installments — plus one 4.800 insurance charge at 1 installment, 0 %.
+- Facturación = **555.013** ✓
+- Bank interest = **6.892**. Model (B = 365, inclusive, simple daily) = **6.883,92**. Other variants: exclusive 6.497; B = 360 inclusive 6.979; compounded inclusive 6.931.
+- Test: model result within **±0,5 %** of 6.892. Pago total = 561.905; pago mínimo = 11.692 (= 4.800 + 6.892).
+
+**Interest-leak alert:** if a card purchase has $n > 1$ and the user's history shows they pay `pago_total` every cycle, show "This purchase on n installments will cost ≈ $X in interest. Switch it to 1 installment in your bank app." (BBVA: app → card → *Cambio de plazo de una compra puntual*.)
+
+### 6.4 GMF (4×1000)
+
+For any outflow (expense, outgoing transfer leg) from an account with `currency = 'COP'` and `gmf_exempt = false`, post a linked `fee` of $-\lceil 0.004 \cdot |A| \rceil$ minor units, `parent_tx_id` = outflow, `engine_key = gmf:<tx_id>`. Deleting/editing the outflow updates or deletes the fee. v1 ignores the exempt-account monthly threshold; note it in the UI.
+
+### 6.5 Posting job
+
+- `POST /api/cron/engines` (protected by `CRON_SECRET`), scheduled daily at 00:10 America/Bogota (05:10 UTC) via Vercel Cron.
+- For each account with an engine: compute all missing periods since the last engine row up to yesterday (catch-up), upsert by `engine_key`. **Idempotent** — running twice changes nothing.
+- Same function also runs lazily when a user opens an account whose engine is behind.
+
+## 7. Multi-currency
+
+- `fx_rates` stores **quote per USD** per day; any pair converts via USD cross: $\text{rate}_{A\to B} = r_B / r_A$.
+- Daily fetch in the same cron. Sources to evaluate at implementation: official **TRM** (USD/COP, datos.gov.co) for COP, plus a free rates API covering EUR, MXN, etc. Missing day → use last known rate and flag it.
+- Cross-currency transfer = two `transfer` rows sharing `transfer_group_id`; each stores its own `amount_minor` in its account's currency and the implied `fx_rate`. Never derive one leg from the other after the fact.
+- Reports and budget convert to base currency **at the transaction date's rate**. Net worth converts at **today's** rate.
+
+## 8. UX
+
+### 8.1 Quick-add (the most important screen)
+
+1. Floating "+" button on every screen (bottom-right, thumb zone) → sheet opens **directly on a calculator-style number pad**. Supports `+ − × ÷` and `k`/`m` suffixes (`25k` = 25.000).
+2. Type toggle at top: Expense (default) / Income / Transfer.
+3. Category chips below the amount, sorted by usage frequency, top 8 visible + "more".
+4. Account chip pre-filled with last-used account for that category; tap to change.
+5. Date defaults to today; note, labels and installments (cards only, default from account) are one tap away in an expander.
+6. Save → haptic-like animation, sheet closes, toast with **Undo**.
+
+Target: amount + category + save = **3 taps** for the common case.
+
+### 8.2 Look & feel
+
+- Mobile-first at 375 px width; desktop uses a two-column layout (list + detail).
+- Bottom tab bar on mobile: Home · Accounts · Budget · Activity. Settings in the header.
+- Dark mode by default following the system. Large, legible numbers. Money in tabular figures.
+- Motion: subtle (sheet slides, number ticks), respect `prefers-reduced-motion`.
+- Amounts formatted by locale: `es-CO` → `$ 1.234.567` (hide cents for COP unless non-zero).
+
+### 8.3 Key screens
+
+- **Home:** net worth, "safe to spend today", budget bar, next card due ("BBVA · 15 nov · $561.905 · covered ✅"), last 5 transactions.
+- **Account detail:** balance, simulated vs. last reconciled, transaction list, engine settings, "Reconcile" button, "Show the math" for any engine row.
+- **Card detail:** current cycle spend, projected pago total / mínimo, interest so far this cycle, purchases with installments, leak alerts.
+- **Budget:** to-assign at top, categories with assigned / spent / left, expected income list, card coverage.
+
+## 9. Budget: "plan & track"
+
+Per month $m$, all values in base currency:
+
+- $\text{Received}_m$ = sum of `income` transactions dated in $m$ (excluding transfers and adjustments).
+- $\text{Carryover}_m$ = $\text{ToAssign}_{m-1}$ (unassigned money rolls forward; category leftovers do **not** roll over in v1).
+- $\text{ToAssign}_m = \text{Received}_m + \text{Carryover}_m - \sum \text{Assigned}_{m,c}$. Show red if negative.
+- $\text{Spent}_{m,c}$ = expenses in category $c$ (and its children) dated in $m$. **Card purchases count at purchase date**, not when the card is paid. Card payments are transfers and never count as spending.
+- **Expected income:** user-entered items for money not yet received. Shown separately; can be "pre-assigned" but the UI marks those categories as *relying on expected money*. Marking an item received links it to the real income transaction.
+- **Safe to spend today** = $\dfrac{\sum_{c \in \text{flexible}} \max(0, \text{Assigned}_{m,c} - \text{Spent}_{m,c})}{\text{days left in } m \text{ (incl. today)}}$.
+- **Card coverage check** for each card's next due date $D$: $\text{Owed}_D$ vs. $\text{Cash}_{\text{now}} + \text{Expected}_{\le D} - \text{OtherDues}_{\le D}$, where Cash = balances of cash/savings/checking/wallet accounts. States: covered ✅ / covered only with expected money ⚠️ / short ❌ with amount.
+
+## 10. Security & privacy
+
+- Never store bank credentials or full card numbers (last 4 digits max).
+- RLS on every user table; the service-role key is only used server-side in the cron route.
+- Account deletion deletes all rows (cascade) and the auth user.
+- No third-party analytics with financial data. Error reporting must scrub amounts and notes.
+- Privacy policy in Spanish referencing Ley 1581 de 2012 (habeas data).
+
+## 11. Glossary (Colombian finance terms)
+
+| Term | Meaning |
+|---|---|
+| E.A. | Efectiva anual — effective annual rate |
+| M.V. | Mensual vencida — monthly rate paid at period end |
+| Fecha de corte | Statement closing date |
+| Fecha límite de pago | Payment due date |
+| Cuota / "00 DE 12" | Installment; `00 DE 12` = deferred to 12, first not yet billed |
+| Pago total / Pago mínimo | Full balance / minimum payment |
+| CDT | Certificado de depósito a término — certificate of deposit |
+| Cajita | Nu Colombia savings pocket with daily interest |
+| GMF / 4×1000 | Gravamen a los movimientos financieros — 0,4 % tax on outflows |
+| Retención en la fuente | Tax withheld at source (e.g., on interest) |
+| TRM | Tasa representativa del mercado — official USD/COP rate |
+| PSE | Online bank payment network |
+| Tasa de usura | Legal maximum interest rate |

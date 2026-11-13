@@ -1,0 +1,32 @@
+# Architecture Decision Records
+
+Short documents that record an important technical decision, why it was made, and what it costs. One decision per file, numbered in order. Once accepted, an ADR isn't rewritten; a later ADR supersedes it.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-tech-stack.md) | Tech stack: Next.js + Supabase + TypeScript PWA | Accepted |
+| [0002](0002-money-as-integer-minor-units.md) | Money as integer minor units; balances derived from the ledger | Accepted |
+| [0003](0003-no-bank-sync-in-v1.md) | No bank sync in v1: simulate products and reconcile | Accepted |
+
+## Template
+
+Copy this into `NNNN-short-title.md`:
+
+```markdown
+# NNNN. Title
+
+- **Status:** Proposed | Accepted | Superseded by NNNN
+- **Date:** YYYY-MM-DD
+
+## Context
+What problem or force makes a decision necessary?
+
+## Decision
+What we chose, stated plainly.
+
+## Alternatives considered
+What else was on the table and why it lost.
+
+## Consequences
+What gets easier, what gets harder, what we must now do.
+```
