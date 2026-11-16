@@ -1,0 +1,3 @@
+-- Local dev seed, applied by `supabase db reset`.
+-- Institution presets and the demo user's sample data arrive with their tables (M1).
+-- Made-up data only: never real statements, balances or account numbers.

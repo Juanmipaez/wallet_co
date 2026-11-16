@@ -8,6 +8,11 @@ paths:
 
 - Schema follows SPEC §5. Every user-owned table has `id uuid primary key default gen_random_uuid()`, `user_id uuid not null references auth.users(id) on delete cascade`, `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()` (maintained by a shared trigger).
 - Every user-owned table gets `alter table … enable row level security;` plus select/insert/update/delete policies `using (user_id = auth.uid())` / `with check (user_id = auth.uid())` **in the same migration that creates it**.
+- **Exception: `profiles`** is 1:1 with `auth.users`, so `user_id` is its primary key (no separate `id`, per SPEC §5.2). It has only select and update policies: the signup trigger creates the row and deleting the auth user cascades, so users never insert or delete it.
+- Grant access explicitly in the migration (`auto_expose_new_tables = false` in `supabase/config.toml`): `revoke all … from anon, authenticated`, then grant only what the policies need. Prefer column-level `grant update (…)` so users can't change `user_id` or server-owned columns.
+- Write policies as `(select auth.uid())`, not bare `auth.uid()`, so Postgres evaluates it once per query.
+- Trigger and `security definer` functions use `set search_path = ''` and `revoke execute … from public, anon, authenticated`.
+- Every table's RLS is covered by pgTAP tests in `supabase/tests/` (`pnpm test:db`, also run in CI).
 - Global read-only tables (`fx_rates`, `institution_presets`): RLS enabled, `select` allowed to `authenticated`, no write policies (writes only via service role in the cron route).
 - Money columns are `bigint` minor units with a currency; rates are `numeric(12,8)`. Never `real`, `double precision` or `money`.
 - Index every foreign key and the hot paths: `transactions (user_id, account_id, date)`, `transactions (user_id, date)`, `transactions (user_id, category_id, date)`.
