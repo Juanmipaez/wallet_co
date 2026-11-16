@@ -67,7 +67,22 @@ Later: recurring payments, statement import, Apple Pay shortcut, bill splitting,
 
 ## Getting started
 
-> Setup instructions will be added when M0 is complete.
+Requirements: Node.js 24+ and [pnpm](https://pnpm.io) (the version is pinned in `package.json`).
+
+```bash
+pnpm install
+pnpm dev          # http://localhost:3000
+```
+
+Checks (all must pass before a PR):
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+```
+
+> Supabase setup will be added with the M0 Supabase issue.
 
 ## Project docs
 
