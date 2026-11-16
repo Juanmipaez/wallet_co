@@ -67,12 +67,16 @@ Later: recurring payments, statement import, Apple Pay shortcut, bill splitting,
 
 ## Getting started
 
-Requirements: Node.js 24+ and [pnpm](https://pnpm.io) (the version is pinned in `package.json`).
+Requirements: Node.js 24+, [pnpm](https://pnpm.io) (the version is pinned in `package.json`), Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
 
 ```bash
 pnpm install
-pnpm dev          # http://localhost:3000
+supabase start              # local Postgres + Auth in Docker; prints the URL and keys
+cp .env.example .env.local  # paste API_URL and PUBLISHABLE_KEY from the output above
+pnpm dev                    # http://localhost:3000
 ```
+
+`supabase status` prints the keys again. Local Supabase Studio runs at http://127.0.0.1:54323 and the test inbox for sign-in emails at http://127.0.0.1:54324.
 
 Checks (all must pass before a PR):
 
@@ -80,9 +84,16 @@ Checks (all must pass before a PR):
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm test:db                # database tests (needs supabase start)
 ```
 
-> Supabase setup will be added with the M0 Supabase issue.
+Database changes:
+
+```bash
+supabase migration new <name>   # then write the SQL
+supabase db reset               # rebuild the local DB from migrations + seed
+pnpm db:types                   # regenerate src/lib/db/types.ts and commit it with the migration
+```
 
 ## Project docs
 
