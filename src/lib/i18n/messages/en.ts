@@ -1,6 +1,24 @@
 import type { Messages } from "@/lib/i18n";
 
 export const en = {
+  app: {
+    description: "Your personal finances: accounts, cards and budget, just like your bank.",
+  },
+  nav: {
+    label: "Main navigation",
+    home: "Home",
+    accounts: "Accounts",
+    budget: "Budget",
+    activity: "Activity",
+    settings: "Settings",
+  },
+  placeholder: {
+    comingSoon: "This section arrives in {milestone}.",
+  },
+  settings: {
+    signOut: "Sign out",
+    signedInAs: "Signed in as {email}",
+  },
   login: {
     title: "Sign in to {app}",
     subtitle: "Your finances, just like your bank.",
@@ -32,6 +50,5 @@ export const en = {
   home: {
     greeting: "Hi, {name}",
     greetingNoName: "Hi",
-    signOut: "Sign out",
   },
 } satisfies Messages;
