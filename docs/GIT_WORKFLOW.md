@@ -72,7 +72,7 @@ git commit -m "chore: initialize repository"
 **Publish it on GitHub:**
 
 ```bash
-gh repo create plata --private --source=. --remote=origin --push \
+gh repo create wallet_co --private --source=. --remote=origin --push \
   --description "Mobile-first personal finance PWA that simulates real bank products"
 ```
 

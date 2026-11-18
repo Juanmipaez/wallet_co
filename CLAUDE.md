@@ -1,4 +1,4 @@
-# Plata — personal finance PWA
+# wallet_co — personal finance PWA
 
 Mobile-first budgeting and finance app (Wallet by BudgetBakers alternative). Users mirror every financial product they own — savings accounts, wallets, credit cards, loans, CDTs, investments, in any currency — and the app simulates each product (daily interest, card installment interest, GMF 4×1000) so the in-app balance matches the bank. Multi-user; each user's data is private.
 
