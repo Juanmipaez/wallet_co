@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- wallet_co app icon (maskable: glyph inside the 80 % safe zone) -->
+  <rect width="512" height="512" fill="#0a0a0a"/>
+  <g id="glyph" transform="translate(256 256) scale(0.72) translate(-256 -256)">
+    <polyline points="128,180 192,348 256,220 320,348 384,180" fill="none" stroke="#fafafa" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="384" cy="112" r="34" fill="#f5b301"/>
+  </g>
+</svg>
