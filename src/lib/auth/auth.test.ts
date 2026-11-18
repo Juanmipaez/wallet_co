@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+
+import { loginErrorFromCode, parseLoginErrorParam } from "@/lib/auth/errors";
+import { resolveRouteAccess } from "@/lib/auth/routes";
+import { codeSchema, emailSchema, safeRedirectPath } from "@/lib/auth/schemas";
+
+describe("emailSchema", () => {
+  it("trims and lowercases a valid email", () => {
+    expect(emailSchema.parse("  Ana@Example.COM ")).toBe("ana@example.com");
+  });
+
+  it.each(["", "ana", "ana@", "@example.com", "ana example@x.com"])(
+    "rejects %j",
+    (value) => {
+      expect(emailSchema.safeParse(value).success).toBe(false);
+    },
+  );
+});
+
+describe("codeSchema", () => {
+  it("accepts exactly 6 digits", () => {
+    expect(codeSchema.parse(" 012345 ")).toBe("012345");
+  });
+
+  it.each(["12345", "1234567", "12a456", "", "12 456"])("rejects %j", (value) => {
+    expect(codeSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("safeRedirectPath", () => {
+  it.each([
+    ["/accounts", "/accounts"],
+    ["/accounts?tab=cards", "/accounts?tab=cards"],
+    [null, "/"],
+    [undefined, "/"],
+    ["", "/"],
+    ["https://evil.example", "/"],
+    ["//evil.example", "/"],
+    ["/\\evil.example", "/"],
+    ["javascript:alert(1)", "/"],
+    ["/login", "/"],
+    ["/login?next=/x", "/"],
+    ["/auth/callback", "/"],
+  ])("%j → %j", (input, expected) => {
+    expect(safeRedirectPath(input)).toBe(expected);
+  });
+});
+
+describe("loginErrorFromCode", () => {
+  it.each([
+    ["otp_expired", "wrongCode"],
+    ["over_email_send_rate_limit", "tooManyRequests"],
+    ["over_request_rate_limit", "tooManyRequests"],
+    ["email_address_invalid", "invalidEmail"],
+    ["flow_state_expired", "linkInvalid"],
+    ["bad_oauth_state", "linkInvalid"],
+    ["provider_disabled", "googleUnavailable"],
+    ["something_new", "generic"],
+    [undefined, "generic"],
+  ] as const)("%s → %s", (code, key) => {
+    expect(loginErrorFromCode(code)).toBe(key);
+  });
+});
+
+describe("parseLoginErrorParam", () => {
+  it("accepts known keys and ignores anything else", () => {
+    expect(parseLoginErrorParam("linkInvalid")).toBe("linkInvalid");
+    expect(parseLoginErrorParam("<script>")).toBeNull();
+    expect(parseLoginErrorParam(null)).toBeNull();
+  });
+});
+
+describe("resolveRouteAccess", () => {
+  it("sends signed-out users to /login and remembers the destination", () => {
+    expect(resolveRouteAccess("/accounts", "?tab=cards", false)).toEqual({
+      action: "redirect",
+      to: "/login?next=%2Faccounts%3Ftab%3Dcards",
+    });
+  });
+
+  it("sends signed-out users from / to plain /login", () => {
+    expect(resolveRouteAccess("/", "", false)).toEqual({
+      action: "redirect",
+      to: "/login",
+    });
+  });
+
+  it("lets signed-out users open /login and the auth handlers", () => {
+    expect(resolveRouteAccess("/login", "", false)).toEqual({ action: "allow" });
+    expect(resolveRouteAccess("/auth/callback", "?code=x", false)).toEqual({
+      action: "allow",
+    });
+    expect(resolveRouteAccess("/auth/confirm", "", false)).toEqual({
+      action: "allow",
+    });
+  });
+
+  it("doesn't treat look-alike paths as public", () => {
+    expect(resolveRouteAccess("/login-help", "", false).action).toBe("redirect");
+    expect(resolveRouteAccess("/authors", "", false).action).toBe("redirect");
+  });
+
+  it("sends signed-in users away from /login", () => {
+    expect(resolveRouteAccess("/login", "", true)).toEqual({
+      action: "redirect",
+      to: "/",
+    });
+  });
+
+  it("lets signed-in users open app routes", () => {
+    expect(resolveRouteAccess("/", "", true)).toEqual({ action: "allow" });
+    expect(resolveRouteAccess("/accounts", "", true)).toEqual({ action: "allow" });
+  });
+});
