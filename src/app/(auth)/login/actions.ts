@@ -7,6 +7,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { loginErrorFromCode, type LoginErrorKey } from "@/lib/auth/errors";
 import { codeSchema, emailSchema, safeRedirectPath } from "@/lib/auth/schemas";
 import { createClient } from "@/lib/db/server";
+import { originFromHeaders } from "@/lib/request-origin";
 
 /** Step 1: email the user a 6-digit code (creates the account on first use). */
 export async function sendEmailCode(
@@ -53,8 +54,7 @@ export async function signInWithGoogle(
 ): Promise<ActionResult<never, LoginErrorKey>> {
   const requestHeaders = await headers();
   const origin =
-    requestHeaders.get("origin") ??
-    `${requestHeaders.get("x-forwarded-proto") ?? "http"}://${requestHeaders.get("host")}`;
+    requestHeaders.get("origin") ?? originFromHeaders(requestHeaders, "http://localhost:3000");
 
   const callback = new URL("/auth/callback", origin);
   callback.searchParams.set("next", safeRedirectPath(next));
