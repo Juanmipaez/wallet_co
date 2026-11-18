@@ -78,6 +78,16 @@ pnpm dev                    # http://localhost:3000
 
 `supabase status` prints the keys again. Local Supabase Studio runs at http://127.0.0.1:54323 and the test inbox for sign-in emails at http://127.0.0.1:54324.
 
+### Signing in locally
+
+- **Email:** enter any address on `/login`. The 6-digit code (and a fallback link) arrives in the local inbox at http://127.0.0.1:54324. No real email is sent.
+- **Google** (optional): needs your own OAuth client.
+  1. In [Google Cloud Console](https://console.cloud.google.com), create a project, then go to **Google Auth Platform**: set up branding (app name, support email), choose audience **External**, and add yourself as a test user.
+  2. **Clients → Create client → Web application**:
+     - Authorized JavaScript origins: `http://localhost:3000`
+     - Authorized redirect URIs: `http://127.0.0.1:54321/auth/v1/callback`
+  3. `cp supabase/.env.example supabase/.env`, paste the client ID and secret, then `supabase stop && supabase start`.
+
 Checks (all must pass before a PR):
 
 ```bash

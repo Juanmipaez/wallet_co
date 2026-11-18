@@ -22,7 +22,7 @@ The commit history must be the owner's own work. **You never change git state.**
 - TypeScript (strict) everywhere. Package manager: **pnpm**.
 - Next.js App Router, React Server Components by default; `"use client"` only where interaction needs it.
 - Tailwind CSS + shadcn/ui components (in `src/components/ui/`) + Motion for animation.
-- Supabase: Postgres, Auth (Google + email magic link), Row Level Security. Supabase CLI for local dev and migrations.
+- Supabase: Postgres, Auth (Google + email one-time code), Row Level Security. Supabase CLI for local dev and migrations.
 - zod for all validation (forms, server actions, `engine_settings` JSON).
 - decimal.js for all rate math. Vitest for unit tests, Playwright for e2e (added in M4).
 - Hosting: Vercel, with Vercel Cron for the nightly engine job.
