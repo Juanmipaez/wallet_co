@@ -5,7 +5,7 @@
 
 ## Context
 
-SPEC §3.1 planned Google OAuth plus an email **magic link**. Plata is used mainly as a PWA installed on the iPhone home screen. On iOS, a link tapped in Mail opens in Safari, not in the installed app. The two don't share cookies, so the session would land in Safari and the app would stay signed out. Opening the email on another device has the same problem.
+SPEC §3.1 planned Google OAuth plus an email **magic link**. wallet_co is used mainly as a PWA installed on the iPhone home screen. On iOS, a link tapped in Mail opens in Safari, not in the installed app. The two don't share cookies, so the session would land in Safari and the app would stay signed out. Opening the email on another device has the same problem.
 
 ## Decision
 

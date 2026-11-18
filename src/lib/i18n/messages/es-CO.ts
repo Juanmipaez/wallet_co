@@ -1,5 +1,23 @@
 // Default locale. Every other catalog must have exactly these keys (see ../index.ts).
 export const esCO = {
+  app: {
+    description: "Tus finanzas personales: cuentas, tarjetas y presupuesto, como en tu banco.",
+  },
+  nav: {
+    label: "Navegación principal",
+    home: "Inicio",
+    accounts: "Cuentas",
+    budget: "Presupuesto",
+    activity: "Movimientos",
+    settings: "Ajustes",
+  },
+  placeholder: {
+    comingSoon: "Esta sección llega en {milestone}.",
+  },
+  settings: {
+    signOut: "Cerrar sesión",
+    signedInAs: "Sesión iniciada como {email}",
+  },
   login: {
     title: "Entra a {app}",
     subtitle: "Tus finanzas, como en tu banco.",
@@ -31,6 +49,5 @@ export const esCO = {
   home: {
     greeting: "Hola, {name}",
     greetingNoName: "Hola",
-    signOut: "Cerrar sesión",
   },
 } as const;

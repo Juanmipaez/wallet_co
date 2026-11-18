@@ -3,7 +3,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "plata"
+project_id = "wallet_co"
 
 [api]
 enabled = true
@@ -21,7 +21,7 @@ max_rows = 1000
 # `postgres` are reachable through the Data API roles (`anon`, `authenticated`, `service_role`)
 # without explicit GRANTs, matching the cloud default. Set to `false` to require explicit GRANTs
 # instead. Left unset, a fresh project falls back to `true`.
-# Plata: every table grants access explicitly in its migration (see .claude/rules/database.md).
+# wallet_co: every table grants access explicitly in its migration (see .claude/rules/database.md).
 auto_expose_new_tables = false
 
 [api.tls]
@@ -250,14 +250,14 @@ otp_expiry = 600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Plata: sign-in emails carry a 6-digit code (typed in the app) plus a fallback link.
+# wallet_co: sign-in emails carry a 6-digit code (typed in the app) plus a fallback link.
 # signInWithOtp uses "confirmation" for brand-new users and "magic_link" afterwards.
 [auth.email.template.confirmation]
-subject = "Tu código para entrar a Plata"
+subject = "Tu código para entrar a wallet_co"
 content_path = "./supabase/templates/sign-in.html"
 
 [auth.email.template.magic_link]
-subject = "Tu código para entrar a Plata"
+subject = "Tu código para entrar a wallet_co"
 content_path = "./supabase/templates/sign-in.html"
 
 # Uncomment to customize email template

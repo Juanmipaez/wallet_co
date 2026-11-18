@@ -1,6 +1,6 @@
-# Plata — Product & Technical Spec (v1)
+# wallet_co — Product & Technical Spec (v1)
 
-> Working name: **Plata**. Rename freely; nothing in the code should hard-code it except `src/config/app.ts`.
+> Name: **wallet_co** (renamed from "Plata" on 2026-11-18). Rename freely; nothing in the code should hard-code it except `src/config/app.ts`.
 > Last updated: 2026-11-08. Owner: Juan Miguel Páez. Architecture decisions: `docs/adr/`.
 
 ## 1. Product in one paragraph
@@ -38,7 +38,7 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 | Multi-currency | Per-account currency, per-user base currency, daily FX rates, cross-currency transfers store both legs (§7). |
 | Budget | "Plan & track" monthly budget (§9): assign received income, expected income items, category progress, safe-to-spend, card coverage check. |
 | Dashboard | Net worth (base currency), accounts by group, budget summary, upcoming card due dates. |
-| PWA | Manifest, icons, standalone display, splash, dark mode, iOS safe areas. |
+| PWA | Manifest, icons, standalone display, dark mode, iOS safe areas. iOS splash screens (one startup image per device size) in M4. |
 | i18n | UI strings in `es-CO` (default) and `en`. Number/date formatting by locale. |
 | Legal | Privacy policy + terms page (Ley 1581 de 2012). Account deletion that wipes all user data. |
 
@@ -57,7 +57,7 @@ Each milestone ends with something usable and deployed, a GitHub milestone with 
 | M1 | Ledger | Accounts, categories, labels, transactions, quick-add, transfers (incl. cross-currency), FX rates, balances, account list. | `v0.2.0` |
 | M2 | Engines | `src/lib/finance` money/rate utils, savings engine, card engine + statement view, GMF, nightly posting job, reconcile. BBVA fixture test passes. | `v0.3.0` |
 | M3 | Budget | Budget months, assignments, expected income, safe-to-spend, card coverage, dashboard. | `v0.4.0` |
-| M4 | Polish & friends | Onboarding presets, i18n complete, interest-leak alert, invite codes, privacy page, account deletion, Lighthouse PWA pass. | `v1.0.0` |
+| M4 | Polish & friends | Onboarding presets, i18n complete, interest-leak alert, invite codes, privacy page, account deletion, Lighthouse PWA pass, iOS splash screens. | `v1.0.0` |
 
 **Suggested M0 issues (one branch + PR each):**
 1. `chore/m0-scaffold`: Next.js + TypeScript strict + Tailwind + ESLint + Vitest, pnpm scripts (`lint`, `typecheck`, `test`). `create-next-app` refuses a non-empty folder, so scaffold into a temporary directory and move the files in, keeping this repo's `README.md`, `.gitignore` (merge entries) and docs.

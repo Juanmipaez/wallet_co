@@ -1,23 +1,23 @@
-# Plata
+# wallet_co
 
 **A mobile-first personal finance app that simulates your real bank products, so your balances match your bank without bank sync.**
 
 > 🚧 **Status:** in early development. Currently working on **M0 — Skeleton**. See the [roadmap](#roadmap).
 
-Most budgeting apps either cost money for the useful parts or treat every account as a plain number. Plata models how each product actually behaves:
+Most budgeting apps either cost money for the useful parts or treat every account as a plain number. wallet_co models how each product actually behaves:
 
 - a savings pocket that pays **9.35 % E.A. daily** gets its interest posted every night;
 - a credit card that defers purchases to **12 installments** shows the interest that's accruing before the statement even closes;
 - a Colombian account that isn't exempt from the **4×1000 tax** gets the fee added to every outflow.
 
-You type the real balance once in a while, Plata shows the difference, and you can see the math behind every automatic transaction.
+You type the real balance once in a while, wallet_co shows the difference, and you can see the math behind every automatic transaction.
 
 ## Features (v1 plan)
 
 - **3-second quick-add:** amount → category → save, with a calculator-style keypad.
 - **Every product, any currency:** savings, wallets, credit cards, loans, CDTs, investments, cash. COP, USD, EUR and more, with daily FX rates.
 - **Product engines:** daily interest from an E.A. rate, card installments and statement interest, 4×1000 (GMF).
-- **Reconcile instead of sync:** enter the real balance and Plata posts an adjustment.
+- **Reconcile instead of sync:** enter the real balance and wallet_co posts an adjustment.
 - **Plan & track budget:** assign income as it arrives, track spending by category, a "safe to spend today" number, and a check that your card payments are covered.
 - **Installable PWA:** add to the iPhone home screen; works on desktop too.
 - **Private by design:** row-level security per user, no bank credentials ever stored.
@@ -87,6 +87,26 @@ pnpm dev                    # http://localhost:3000
      - Authorized JavaScript origins: `http://localhost:3000`
      - Authorized redirect URIs: `http://127.0.0.1:54321/auth/v1/callback`
   3. `cp supabase/.env.example supabase/.env`, paste the client ID and secret, then `supabase stop && supabase start`.
+
+### Try it on your iPhone
+
+1. Phone and computer on the same Wi-Fi. Run `pnpm dev` and note the **Network** address it prints (e.g. `http://192.168.1.26:3000`).
+2. Open that address in **Safari** on the iPhone and sign in with an email code (read it at http://127.0.0.1:54324 on the computer).
+3. Share → **Add to Home Screen**. The icon opens wallet_co full screen.
+
+The fallback link in the email points to `localhost`, so on the phone use the code. If the page doesn't load, allow port 3000 in the computer's firewall.
+
+### App icon
+
+All icons come from `public/icons/icon.svg` (and `icon-maskable.svg`, the same art scaled into Android's safe zone). After editing them, regenerate:
+
+```bash
+rsvg-convert -w 192 -h 192 public/icons/icon.svg -o public/icons/icon-192.png
+rsvg-convert -w 512 -h 512 public/icons/icon.svg -o public/icons/icon-512.png
+rsvg-convert -w 512 -h 512 public/icons/icon-maskable.svg -o public/icons/icon-maskable-512.png
+rsvg-convert -w 180 -h 180 public/icons/icon.svg -o src/app/apple-icon.png
+cp public/icons/icon.svg src/app/icon.svg
+```
 
 Checks (all must pass before a PR):
 

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { LOGIN_PATH } from "@/lib/auth/routes";
 import { safeRedirectPath } from "@/lib/auth/schemas";
 import { createClient } from "@/lib/db/server";
+import { originFromHeaders } from "@/lib/request-origin";
 
 /**
  * Fallback link in the sign-in email (supabase/templates/sign-in.html).
@@ -10,6 +11,7 @@ import { createClient } from "@/lib/db/server";
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
+  const origin = originFromHeaders(request.headers, request.url);
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type");
   const next = safeRedirectPath(searchParams.get("next"));
@@ -20,10 +22,10 @@ export async function GET(request: NextRequest) {
       token_hash: tokenHash,
       type: "email",
     });
-    if (!error) return NextResponse.redirect(new URL(next, request.url));
+    if (!error) return NextResponse.redirect(new URL(next, origin));
   }
 
-  const loginUrl = new URL(LOGIN_PATH, request.url);
+  const loginUrl = new URL(LOGIN_PATH, origin);
   loginUrl.searchParams.set("error", "linkInvalid");
   return NextResponse.redirect(loginUrl);
 }
