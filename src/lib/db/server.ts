@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 
 import { getSupabaseEnv } from "@/lib/db/env";
 import type { Database } from "@/lib/db/types";
@@ -10,6 +11,9 @@ import type { Database } from "@/lib/db/types";
  * Create one per request; never share it between requests.
  */
 export async function createClient() {
+  // Supabase compares token expiry with the current time, so everything after
+  // this point must run per request, never while prerendering.
+  await connection();
   const { url, publishableKey } = getSupabaseEnv();
   const cookieStore = await cookies();
 

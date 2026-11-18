@@ -23,7 +23,7 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 
 | Area | Feature |
 |---|---|
-| Auth | Supabase Auth: Google OAuth + email magic link. Invite code gate for early users. |
+| Auth | Supabase Auth: Google OAuth + email one-time code (6 digits, typed in the app; the email also has a fallback link). No passwords. Invite code gate for early users. See ADR 0005. |
 | Onboarding | Pick base currency (default COP), locale (default es-CO), timezone (default America/Bogota). Create first accounts from presets. Seed default categories. |
 | Accounts | All types (§5.2). Any currency. Archive (soft delete). Reorder. Optional institution preset for logo/color. |
 | Transactions | Expense, income, transfer (same- and cross-currency), adjustment, engine-generated (interest, fee, installment interest). Edit, delete, duplicate. Notes. |
@@ -63,7 +63,7 @@ Each milestone ends with something usable and deployed, a GitHub milestone with 
 1. `chore/m0-scaffold`: Next.js + TypeScript strict + Tailwind + ESLint + Vitest, pnpm scripts (`lint`, `typecheck`, `test`). `create-next-app` refuses a non-empty folder, so scaffold into a temporary directory and move the files in, keeping this repo's `README.md`, `.gitignore` (merge entries) and docs.
 2. `ci/m0-github-actions`: workflow running `pnpm lint`, `pnpm typecheck`, `pnpm test` on pull requests to `main`.
 3. `feat/m0-supabase`: Supabase CLI, local config, first migration (`profiles` + shared `updated_at` trigger + RLS), typed clients.
-4. `feat/m0-auth`: Google + magic-link sign-in, protected `(app)` routes, sign-out.
+4. `feat/m0-auth`: Google + email-code sign-in, protected `(app)` routes, sign-out.
 5. `feat/m0-pwa`: manifest, icons, iOS meta tags, safe areas, dark mode shell with bottom tab bar.
 6. `chore/m0-deploy`: Vercel project, environment variables, preview deploys per PR.
 

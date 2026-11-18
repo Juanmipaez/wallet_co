@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+
+import { format, getMessages, isLocale } from "@/lib/i18n";
+import { en } from "@/lib/i18n/messages/en";
+import { esCO } from "@/lib/i18n/messages/es-CO";
+
+describe("getMessages", () => {
+  it("returns the catalog for a supported locale", () => {
+    expect(getMessages("en")).toBe(en);
+    expect(getMessages("es-CO")).toBe(esCO);
+  });
+
+  it("falls back to es-CO for unknown or missing locales", () => {
+    expect(getMessages("fr")).toBe(esCO);
+    expect(getMessages(null)).toBe(esCO);
+    expect(getMessages()).toBe(esCO);
+  });
+});
+
+describe("isLocale", () => {
+  it("accepts only supported locales", () => {
+    expect(isLocale("es-CO")).toBe(true);
+    expect(isLocale("en")).toBe(true);
+    expect(isLocale("es")).toBe(false);
+    expect(isLocale(42)).toBe(false);
+  });
+});
+
+describe("format", () => {
+  it("replaces placeholders with values", () => {
+    expect(format("Hola, {name}", { name: "Ana" })).toBe("Hola, Ana");
+    expect(format("Reenviar en {seconds} s", { seconds: 42 })).toBe(
+      "Reenviar en 42 s",
+    );
+  });
+
+  it("leaves unknown placeholders untouched", () => {
+    expect(format("{a} and {b}", { a: "x" })).toBe("x and {b}");
+  });
+});
+
+describe("catalogs", () => {
+  const keysOf = (obj: object, prefix = ""): string[] =>
+    Object.entries(obj).flatMap(([key, value]) =>
+      typeof value === "object" && value !== null
+        ? keysOf(value as object, `${prefix}${key}.`)
+        : [`${prefix}${key}`],
+    );
+
+  it("en has exactly the same keys as es-CO", () => {
+    expect(keysOf(en).sort()).toEqual(keysOf(esCO).sort());
+  });
+
+  it("has no empty strings", () => {
+    const allValues = (obj: object): string[] =>
+      Object.values(obj).flatMap((v) =>
+        typeof v === "string" ? [v] : allValues(v as object),
+      );
+    for (const catalog of [esCO, en]) {
+      expect(allValues(catalog).filter((v) => v.trim() === "")).toEqual([]);
+    }
+  });
+});

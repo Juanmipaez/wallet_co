@@ -8,8 +8,8 @@ select plan(17);
 
 -- Two made-up users. Inserting into auth.users fires the signup trigger.
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('11111111-1111-1111-1111-111111111111', 'ana@example.com', '{"full_name": "Ana Prueba"}'),
-  ('22222222-2222-2222-2222-222222222222', 'beto@example.com', '{}');
+  ('11111111-1111-1111-1111-111111111111', 'pgtap-ana@test.invalid', '{"full_name": "Ana Prueba"}'),
+  ('22222222-2222-2222-2222-222222222222', 'pgtap-beto@test.invalid', '{}');
 
 -- ---------------------------------------------------------------------------
 -- Structure and signup trigger (as the postgres superuser)
@@ -20,7 +20,8 @@ select ok(
 );
 
 select is(
-  (select count(*)::int from public.profiles),
+  (select count(*)::int from public.profiles
+    where user_id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')),
   2,
   'signup creates one profile per user'
 );
