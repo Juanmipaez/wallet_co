@@ -1,0 +1,211 @@
+"use client";
+
+import { CheckIcon } from "lucide-react";
+import { useState, useTransition } from "react";
+
+import { createAccount, updateAccount } from "@/app/(app)/accounts/actions";
+import { AccountTypeIcon } from "@/components/accounts/account-type-icon";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SUPPORTED_CURRENCIES, type Currency } from "@/config/app";
+import {
+  ACCOUNT_COLORS,
+  ACCOUNT_NAME_MAX_LENGTH,
+  parseAccountForm,
+  type AccountErrorKey,
+} from "@/lib/accounts/schemas";
+import { ACCOUNT_TYPES, isDebtType, type AccountType } from "@/lib/finance/accounts";
+import { formatMoney } from "@/lib/finance/money";
+import type { Messages } from "@/lib/i18n";
+
+export type AccountFormDefaults = {
+  name: string;
+  type: AccountType;
+  currency: Currency;
+  /** What the user types: positive "what you have" / "what you owe". */
+  amount: string;
+  openingDate: string;
+  color: (typeof ACCOUNT_COLORS)[number];
+};
+
+export function AccountForm({
+  messages: m,
+  accountId,
+  defaults,
+  locale,
+}: {
+  messages: Messages["accounts"];
+  /** Set when editing; omitted when creating. */
+  accountId?: string;
+  defaults: AccountFormDefaults;
+  locale: string;
+}) {
+  const f = m.form;
+  const [values, setValues] = useState(defaults);
+  const [error, setError] = useState<AccountErrorKey | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const set = <K extends keyof AccountFormDefaults>(key: K, value: AccountFormDefaults[K]) =>
+    setValues((current) => ({ ...current, [key]: value }));
+
+  // Live preview of what the typed amount means ("25k" → $ 25.000).
+  const preview = parseAccountForm({ ...values, name: values.name || "-" });
+  const previewText =
+    values.amount.trim() !== "" && preview.ok
+      ? formatMoney(preview.data.openingBalance, values.currency, locale)
+      : null;
+
+  function submit() {
+    setError(null);
+    startTransition(async () => {
+      // On success the action redirects to the list; a result only comes back on error.
+      const result = accountId
+        ? await updateAccount(accountId, values)
+        : await createAccount(values);
+      if (!result.ok) setError(result.error);
+    });
+  }
+
+  const errorText = error ? f.errors[error] : null;
+
+  return (
+    <form
+      className="flex flex-col gap-6"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="account-name">{f.name}</Label>
+        <Input
+          id="account-name"
+          placeholder={f.namePlaceholder}
+          maxLength={ACCOUNT_NAME_MAX_LENGTH}
+          value={values.name}
+          onChange={(event) => set("name", event.target.value)}
+          className="h-11 text-base"
+          aria-invalid={error === "invalidName"}
+          autoFocus={!accountId}
+          required
+        />
+      </div>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">{f.type}</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {ACCOUNT_TYPES.map((type) => (
+            <label
+              key={type}
+              className="flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-input px-1 text-center transition-colors has-checked:border-foreground has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring/50"
+            >
+              <input
+                type="radio"
+                name="type"
+                value={type}
+                checked={values.type === type}
+                onChange={() => set("type", type)}
+                className="sr-only"
+              />
+              <AccountTypeIcon type={type} className="size-5" />
+              <span className="text-xs leading-tight">{m.types[type]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="account-amount">{isDebtType(values.type) ? f.debt : f.balance}</Label>
+        <Input
+          id="account-amount"
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder={f.amountPlaceholder}
+          value={values.amount}
+          onChange={(event) => set("amount", event.target.value)}
+          className="h-11 text-base tabular-nums"
+          aria-invalid={error === "invalidAmount"}
+          aria-describedby="account-amount-hint"
+        />
+        <p id="account-amount-hint" className="text-xs text-muted-foreground">
+          {previewText ?? f.amountHint}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="account-date">{f.date}</Label>
+        <Input
+          id="account-date"
+          type="date"
+          value={values.openingDate}
+          onChange={(event) => set("openingDate", event.target.value)}
+          className="h-11 text-base"
+          aria-invalid={error === "invalidDate"}
+          required
+        />
+      </div>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">{f.currency}</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {SUPPORTED_CURRENCIES.map((code) => (
+            <label
+              key={code}
+              className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input text-sm font-semibold transition-colors has-checked:border-foreground has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring/50"
+            >
+              <input
+                type="radio"
+                name="currency"
+                value={code}
+                checked={values.currency === code}
+                onChange={() => set("currency", code)}
+                className="sr-only"
+              />
+              {code}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">{f.color}</legend>
+        <div className="flex flex-wrap gap-2">
+          {ACCOUNT_COLORS.map((color) => (
+            <label
+              key={color}
+              className="flex size-11 cursor-pointer items-center justify-center rounded-full text-white has-focus-visible:ring-2 has-focus-visible:ring-ring/50 has-focus-visible:ring-offset-2"
+              style={{ backgroundColor: color }}
+            >
+              <input
+                type="radio"
+                name="color"
+                value={color}
+                checked={values.color === color}
+                onChange={() => set("color", color)}
+                className="sr-only"
+                aria-label={color}
+              />
+              {values.color === color ? <CheckIcon className="size-5" aria-hidden /> : null}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {errorText ? (
+        <p role="alert" className="text-center text-sm text-destructive">
+          {errorText}
+        </p>
+      ) : null}
+
+      <Button
+        type="submit"
+        className="h-11 w-full"
+        disabled={isPending || values.name.trim() === ""}
+      >
+        {isPending ? f.saving : f.save}
+      </Button>
+    </form>
+  );
+}
