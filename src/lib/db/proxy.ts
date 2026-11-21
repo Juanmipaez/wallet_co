@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { resolveRouteAccess } from "@/lib/auth/routes";
+import { isOnboardedFromClaims, resolveRouteAccess } from "@/lib/auth/routes";
 import { getSupabaseEnv } from "@/lib/db/env";
 import type { Database } from "@/lib/db/types";
 
@@ -38,12 +38,14 @@ export async function updateSession(request: NextRequest) {
   // Don't put code between createServerClient and getClaims: getClaims is
   // what refreshes an expired session.
   const { data } = await supabase.auth.getClaims();
-  const isSignedIn = Boolean(data?.claims);
+  const claims = data?.claims;
 
   const access = resolveRouteAccess(
     request.nextUrl.pathname,
     request.nextUrl.search,
-    isSignedIn,
+    claims
+      ? { isSignedIn: true, isOnboarded: isOnboardedFromClaims(claims) }
+      : { isSignedIn: false },
   );
   if (access.action === "allow") return response;
 
