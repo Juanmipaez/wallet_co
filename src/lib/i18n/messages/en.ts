@@ -47,6 +47,25 @@ export const en = {
       generic: "Something went wrong. Try again.",
     },
   },
+  welcome: {
+    title: "Welcome to {app}",
+    subtitle: "Two quick details and we're ready.",
+    nameLabel: "What's your name?",
+    namePlaceholder: "Your name",
+    currencyLabel: "Main currency",
+    currencyHint: "Your net worth and budget are shown in this currency.",
+    currencies: {
+      COP: "Colombian peso",
+      USD: "US dollar",
+      EUR: "Euro",
+    },
+    submit: "Continue",
+    saving: "Saving…",
+    errors: {
+      invalidName: "Enter your name (50 characters max).",
+      generic: "We couldn't save. Try again.",
+    },
+  },
   home: {
     greeting: "Hi, {name}",
     greetingNoName: "Hi",

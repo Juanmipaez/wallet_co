@@ -8,5 +8,9 @@ export const SUPPORTED_LOCALES = ["es-CO", "en"] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "es-CO";
-export const DEFAULT_CURRENCY = "COP";
+/** Base currencies a user can pick during onboarding. */
+export const SUPPORTED_CURRENCIES = ["COP", "USD", "EUR"] as const;
+export type Currency = (typeof SUPPORTED_CURRENCIES)[number];
+
+export const DEFAULT_CURRENCY: Currency = "COP";
 export const DEFAULT_TIMEZONE = "America/Bogota";
