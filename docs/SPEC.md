@@ -24,7 +24,7 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 | Area | Feature |
 |---|---|
 | Auth | Supabase Auth: Google OAuth + email one-time code (6 digits, typed in the app; the email also has a fallback link). No passwords. Invite code gate for early users. See ADR 0005. |
-| Onboarding | Pick base currency (default COP), locale (default es-CO), timezone (default America/Bogota). Create first accounts from presets. Seed default categories. |
+| Onboarding | **M1:** one welcome screen after the first sign-in: name and base currency (COP, USD, EUR; default COP); timezone detected from the browser (fallback America/Bogota). **M4:** language choice (once the whole UI is translated), first accounts from presets, default categories. |
 | Accounts | All types (§5.2). Any currency. Archive (soft delete). Reorder. Optional institution preset for logo/color. |
 | Transactions | Expense, income, transfer (same- and cross-currency), adjustment, engine-generated (interest, fee, installment interest). Edit, delete, duplicate. Notes. |
 | Categories | User-defined, kind `income` or `expense`, two levels (parent → child). Icon + color. Seeded defaults. |
@@ -54,10 +54,10 @@ Each milestone ends with something usable and deployed, a GitHub milestone with 
 | # | Name | Done when | Release |
 |---|---|---|---|
 | M0 | Skeleton | Next.js + Supabase + auth + RLS + deploy to Vercel + PWA installable on iPhone. CI (GitHub Actions) runs lint, typecheck, test on every PR. | `v0.1.0` |
-| M1 | Ledger | Accounts, categories, labels, transactions, quick-add, transfers (incl. cross-currency), FX rates, balances, account list. | `v0.2.0` |
+| M1 | Ledger | Welcome step (name, base currency), accounts, categories, labels, transactions, quick-add, transfers (incl. cross-currency), FX rates, balances, account list. | `v0.2.0` |
 | M2 | Engines | `src/lib/finance` money/rate utils, savings engine, card engine + statement view, GMF, nightly posting job, reconcile. BBVA fixture test passes. | `v0.3.0` |
 | M3 | Budget | Budget months, assignments, expected income, safe-to-spend, card coverage, dashboard. | `v0.4.0` |
-| M4 | Polish & friends | Onboarding presets, i18n complete, interest-leak alert, invite codes, privacy page, account deletion, Lighthouse PWA pass, iOS splash screens. | `v1.0.0` |
+| M4 | Polish & friends | Onboarding presets and language choice, i18n complete, interest-leak alert, invite codes, privacy page, account deletion, Lighthouse PWA pass, iOS splash screens. | `v1.0.0` |
 
 **Suggested M0 issues (one branch + PR each):**
 1. `chore/m0-scaffold`: Next.js + TypeScript strict + Tailwind + ESLint + Vitest, pnpm scripts (`lint`, `typecheck`, `test`). `create-next-app` refuses a non-empty folder, so scaffold into a temporary directory and move the files in, keeping this repo's `README.md`, `.gitignore` (merge entries) and docs.
