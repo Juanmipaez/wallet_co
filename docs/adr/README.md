@@ -9,6 +9,7 @@ Short documents that record an important technical decision, why it was made, an
 | [0003](0003-no-bank-sync-in-v1.md) | No bank sync in v1: simulate products and reconcile | Accepted |
 | [0004](0004-explicit-grants-and-tested-rls.md) | Explicit table grants and pgTAP-tested RLS | Accepted |
 | [0005](0005-email-code-sign-in.md) | Email one-time code instead of magic link | Accepted |
+| [0006](0006-gmail-smtp-for-auth-email.md) | Gmail SMTP for sign-in emails | Accepted |
 
 ## Template
 

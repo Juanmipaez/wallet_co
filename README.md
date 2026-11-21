@@ -3,6 +3,8 @@
 **A mobile-first personal finance app that simulates your real bank products, so your balances match your bank without bank sync.**
 
 > 🚧 **Status:** in early development. Currently working on **M0 — Skeleton**. See the [roadmap](#roadmap).
+>
+> **Live:** https://wallet-co.vercel.app
 
 Most budgeting apps either cost money for the useful parts or treat every account as a plain number. wallet_co models how each product actually behaves:
 
@@ -124,6 +126,28 @@ supabase migration new <name>   # then write the SQL
 supabase db reset               # rebuild the local DB from migrations + seed
 pnpm db:types                   # regenerate src/lib/db/types.ts and commit it with the migration
 ```
+
+## Deployment
+
+- **App:** Vercel. Every push to `main` deploys to production (https://wallet-co.vercel.app); every pull request gets its own preview URL, posted on the PR.
+- **Database and auth:** a Supabase cloud project, linked with `supabase link --project-ref aklytpjsaaxrbvksnwnc`. Previews share the production database.
+- **Vercel environment variables** (Production and Preview): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from Supabase → Settings → API Keys. Never add the secret key.
+
+After merging a migration to `main`, apply it to production:
+
+```bash
+supabase db push --remote --dry-run   # shows which migrations would run
+supabase db push --remote
+```
+
+Auth settings (site URL, redirect URLs, code length, email template) live in `supabase/config.toml`. The `[remotes.production]` block overrides the local values for the cloud project. To change them:
+
+```bash
+supabase config diff    # preview: only the lines you meant to change should appear
+supabase config push
+```
+
+Sign-in emails go through Gmail SMTP ([ADR 0006](docs/adr/0006-gmail-smtp-for-auth-email.md)). Before the first `config push`, copy `supabase/.env.example` to `supabase/.env` and fill in `SUPABASE_AUTH_SMTP_USER` (your Gmail address) and `SUPABASE_AUTH_SMTP_PASS` (a Google app password: Google Account → Security → 2-Step Verification → App passwords).
 
 ## Project docs
 
