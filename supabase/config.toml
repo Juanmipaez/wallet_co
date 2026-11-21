@@ -444,3 +444,50 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# ---------------------------------------------------------------------------
+# Production: the Supabase cloud project. `supabase config push` applies these
+# overrides on top of the settings above (which are for local development).
+# ---------------------------------------------------------------------------
+[remotes.production]
+project_id = "aklytpjsaaxrbvksnwnc"
+
+[remotes.production.auth]
+site_url = "https://wallet-co.vercel.app"
+# Production plus this Vercel account's preview deployments only.
+additional_redirect_urls = [
+  "https://wallet-co.vercel.app/**",
+  "https://wallet-co-*-juanmi6.vercel.app/**",
+]
+
+# Sign-in emails go through Gmail SMTP (ADR 0006): free, no domain needed, and
+# required on the free plan to use our email template. The address and app
+# password come from supabase/.env (git-ignored), never from this file.
+[remotes.production.auth.email.smtp]
+enabled = true
+host = "smtp.gmail.com"
+port = 587
+user = "env(SUPABASE_AUTH_SMTP_USER)"
+pass = "env(SUPABASE_AUTH_SMTP_PASS)"
+admin_email = "env(SUPABASE_AUTH_SMTP_USER)"
+sender_name = "wallet_co"
+
+# Google stays off in production until its OAuth client exists (see README).
+[remotes.production.auth.external.google]
+enabled = false
+
+# Keep the cloud project's own values for settings this app doesn't manage, so
+# `config push` doesn't overwrite them with the local-dev defaults above.
+[remotes.production.auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[remotes.production.auth.sms]
+enable_confirmations = true
+
+[remotes.production.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.production.storage.vector]
+enabled = false
