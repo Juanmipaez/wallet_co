@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "profiles": {
+            "accounts": {
+                  Row: {
+                    "archived_at": string | null,"color": string | null,"created_at": string,"currency": string,"engine_settings": NonNullable<Json>,"gmf_exempt": boolean,"icon": string | null,"id": string,"institution": string | null,"last_reconciled_at": string | null,"name": string,"opening_balance_minor": number,"opening_date": string,"preset_code": string | null,"sort_order": number,"type": Database["public"]['Enums']["account_type"],"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"color"?: string | null,"created_at"?: string,"currency": string,"engine_settings"?: NonNullable<Json>,"gmf_exempt"?: boolean,"icon"?: string | null,"id"?: string,"institution"?: string | null,"last_reconciled_at"?: string | null,"name": string,"opening_balance_minor"?: number,"opening_date": string,"preset_code"?: string | null,"sort_order"?: number,"type": Database["public"]['Enums']["account_type"],"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"color"?: string | null,"created_at"?: string,"currency"?: string,"engine_settings"?: NonNullable<Json>,"gmf_exempt"?: boolean,"icon"?: string | null,"id"?: string,"institution"?: string | null,"last_reconciled_at"?: string | null,"name"?: string,"opening_balance_minor"?: number,"opening_date"?: string,"preset_code"?: string | null,"sort_order"?: number,"type"?: Database["public"]['Enums']["account_type"],"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
                   Row: {
                     "base_currency": string,"created_at": string,"display_name": string | null,"invite_code_used": string | null,"locale": string,"timezone": string,"updated_at": string,"user_id": string
                   }
@@ -28,7 +42,7 @@ export type Database = {
             [_ in never]: never
           }
           Enums: {
-            [_ in never]: never
+            "account_type": "cash"|"savings"|"checking"|"wallet"|"credit_card"|"loan"|"cdt"|"investment"|"other"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -144,7 +158,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            
+            "account_type": ["cash", "savings", "checking", "wallet", "credit_card", "loan", "cdt", "investment", "other"]
           }
         }
 } as const
