@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { loginErrorFromCode, parseLoginErrorParam } from "@/lib/auth/errors";
-import { resolveRouteAccess } from "@/lib/auth/routes";
+import { isOnboardedFromClaims, resolveRouteAccess } from "@/lib/auth/routes";
 import { codeSchema, emailSchema, safeRedirectPath } from "@/lib/auth/schemas";
 
 describe("emailSchema", () => {
@@ -70,45 +70,84 @@ describe("parseLoginErrorParam", () => {
   });
 });
 
+const SIGNED_OUT = { isSignedIn: false } as const;
+const NEW_USER = { isSignedIn: true, isOnboarded: false } as const;
+const ONBOARDED = { isSignedIn: true, isOnboarded: true } as const;
+
 describe("resolveRouteAccess", () => {
   it("sends signed-out users to /login and remembers the destination", () => {
-    expect(resolveRouteAccess("/accounts", "?tab=cards", false)).toEqual({
+    expect(resolveRouteAccess("/accounts", "?tab=cards", SIGNED_OUT)).toEqual({
       action: "redirect",
       to: "/login?next=%2Faccounts%3Ftab%3Dcards",
     });
   });
 
   it("sends signed-out users from / to plain /login", () => {
-    expect(resolveRouteAccess("/", "", false)).toEqual({
+    expect(resolveRouteAccess("/", "", SIGNED_OUT)).toEqual({
       action: "redirect",
       to: "/login",
     });
   });
 
   it("lets signed-out users open /login and the auth handlers", () => {
-    expect(resolveRouteAccess("/login", "", false)).toEqual({ action: "allow" });
-    expect(resolveRouteAccess("/auth/callback", "?code=x", false)).toEqual({
+    expect(resolveRouteAccess("/login", "", SIGNED_OUT)).toEqual({ action: "allow" });
+    expect(resolveRouteAccess("/auth/callback", "?code=x", SIGNED_OUT)).toEqual({
       action: "allow",
     });
-    expect(resolveRouteAccess("/auth/confirm", "", false)).toEqual({
+    expect(resolveRouteAccess("/auth/confirm", "", SIGNED_OUT)).toEqual({
       action: "allow",
+    });
+  });
+
+  it("doesn't let signed-out users open /welcome", () => {
+    expect(resolveRouteAccess("/welcome", "", SIGNED_OUT)).toEqual({
+      action: "redirect",
+      to: "/login?next=%2Fwelcome",
     });
   });
 
   it("doesn't treat look-alike paths as public", () => {
-    expect(resolveRouteAccess("/login-help", "", false).action).toBe("redirect");
-    expect(resolveRouteAccess("/authors", "", false).action).toBe("redirect");
+    expect(resolveRouteAccess("/login-help", "", SIGNED_OUT).action).toBe("redirect");
+    expect(resolveRouteAccess("/authors", "", SIGNED_OUT).action).toBe("redirect");
   });
 
-  it("sends signed-in users away from /login", () => {
-    expect(resolveRouteAccess("/login", "", true)).toEqual({
-      action: "redirect",
-      to: "/",
+  it("sends new users to /welcome from anywhere in the app", () => {
+    for (const path of ["/", "/accounts", "/settings", "/login"]) {
+      expect(resolveRouteAccess(path, "", NEW_USER)).toEqual({
+        action: "redirect",
+        to: "/welcome",
+      });
+    }
+  });
+
+  it("lets new users open /welcome and the auth handlers", () => {
+    expect(resolveRouteAccess("/welcome", "", NEW_USER)).toEqual({ action: "allow" });
+    expect(resolveRouteAccess("/auth/callback", "?code=x", NEW_USER)).toEqual({
+      action: "allow",
     });
   });
 
-  it("lets signed-in users open app routes", () => {
-    expect(resolveRouteAccess("/", "", true)).toEqual({ action: "allow" });
-    expect(resolveRouteAccess("/accounts", "", true)).toEqual({ action: "allow" });
+  it("sends onboarded users away from /login and /welcome", () => {
+    for (const path of ["/login", "/welcome"]) {
+      expect(resolveRouteAccess(path, "", ONBOARDED)).toEqual({
+        action: "redirect",
+        to: "/",
+      });
+    }
+  });
+
+  it("lets onboarded users open app routes", () => {
+    expect(resolveRouteAccess("/", "", ONBOARDED)).toEqual({ action: "allow" });
+    expect(resolveRouteAccess("/accounts", "", ONBOARDED)).toEqual({ action: "allow" });
+  });
+});
+
+describe("isOnboardedFromClaims", () => {
+  it("is true only when user_metadata.onboarded is exactly true", () => {
+    expect(isOnboardedFromClaims({ user_metadata: { onboarded: true } })).toBe(true);
+    expect(isOnboardedFromClaims({ user_metadata: { onboarded: "true" } })).toBe(false);
+    expect(isOnboardedFromClaims({ user_metadata: {} })).toBe(false);
+    expect(isOnboardedFromClaims({ user_metadata: null })).toBe(false);
+    expect(isOnboardedFromClaims({})).toBe(false);
   });
 });

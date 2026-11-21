@@ -46,6 +46,25 @@ export const esCO = {
       generic: "Algo salió mal. Intenta de nuevo.",
     },
   },
+  welcome: {
+    title: "Bienvenido a {app}",
+    subtitle: "Dos datos y empezamos.",
+    nameLabel: "¿Cómo te llamas?",
+    namePlaceholder: "Tu nombre",
+    currencyLabel: "Moneda principal",
+    currencyHint: "En esta moneda verás tu patrimonio y tu presupuesto.",
+    currencies: {
+      COP: "Peso colombiano",
+      USD: "Dólar",
+      EUR: "Euro",
+    },
+    submit: "Continuar",
+    saving: "Guardando…",
+    errors: {
+      invalidName: "Escribe tu nombre (máximo 50 caracteres).",
+      generic: "No pudimos guardar. Intenta de nuevo.",
+    },
+  },
   home: {
     greeting: "Hola, {name}",
     greetingNoName: "Hola",
