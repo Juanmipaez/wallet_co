@@ -1,17 +1,23 @@
-"use client";
-
 import { SettingsIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import type { Messages } from "@/lib/i18n";
 import { navKeyForPath, SETTINGS_HREF } from "@/lib/nav";
 
-/** Sticky header with the current section's title and the Settings button. */
-export function AppHeader({ messages: m }: { messages: Messages["nav"] }) {
-  const pathname = usePathname();
-  const title = m[navKeyForPath(pathname)];
-  const onSettings = navKeyForPath(pathname) === "settings";
+/**
+ * Sticky header with the current section's title and the Settings button.
+ * `pathname` is null in the instant fallback, before the current URL is known.
+ */
+export function AppHeader({
+  messages: m,
+  pathname,
+}: {
+  messages: Messages["nav"];
+  pathname: string | null;
+}) {
+  const key = pathname === null ? null : navKeyForPath(pathname);
+  const title = key === null ? "" : m[key];
+  const onSettings = key === "settings";
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
