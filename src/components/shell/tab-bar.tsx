@@ -1,5 +1,3 @@
-"use client";
-
 import {
   ArrowLeftRightIcon,
   HouseIcon,
@@ -8,7 +6,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import type { Messages } from "@/lib/i18n";
 import { isActiveTab, TABS, type Tab } from "@/lib/nav";
@@ -22,11 +19,16 @@ const ICONS: Record<Tab["key"], LucideIcon> = {
 
 /**
  * Bottom tab bar on phones (above the iPhone home indicator); a left side
- * rail from md (768 px) up.
+ * rail from md (768 px) up. `pathname` is null in the instant fallback, before
+ * the current URL is known (then no tab is highlighted).
  */
-export function TabBar({ messages: m }: { messages: Messages["nav"] }) {
-  const pathname = usePathname();
-
+export function TabBar({
+  messages: m,
+  pathname,
+}: {
+  messages: Messages["nav"];
+  pathname: string | null;
+}) {
   return (
     <nav
       aria-label={m.label}
@@ -35,7 +37,7 @@ export function TabBar({ messages: m }: { messages: Messages["nav"] }) {
       <ul className="mx-auto grid max-w-md grid-cols-4 md:flex md:max-w-none md:flex-col md:gap-2">
         {TABS.map((tab) => {
           const Icon = ICONS[tab.key];
-          const active = isActiveTab(pathname, tab.href);
+          const active = pathname !== null && isActiveTab(pathname, tab.href);
           return (
             <li key={tab.key}>
               <Link
