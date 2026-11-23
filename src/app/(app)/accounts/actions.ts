@@ -58,10 +58,11 @@ export async function updateAccount(
     })
     .eq("id", id)
     .select("id");
-  if (error) return { ok: false, error: "generic" };
+  // 23514: accounts_guard, the currency can't change once there are transactions.
+  if (error) return { ok: false, error: error.code === "23514" ? "currencyLocked" : "generic" };
   if (data.length === 0) return { ok: false, error: "notFound" };
 
-  redirect(ACCOUNTS_PATH);
+  redirect(`${ACCOUNTS_PATH}/${id}`);
 }
 
 /** Archive hides an account from the list and the total; nothing is deleted. */

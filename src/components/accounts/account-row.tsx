@@ -5,7 +5,7 @@ import { formatMoney } from "@/lib/finance/money";
 import type { Account } from "@/lib/db/accounts";
 import type { Messages } from "@/lib/i18n";
 
-/** One account in the list. Opens the edit form for now; the detail page comes with #19. */
+/** One account in the list. Opens its detail page. */
 export function AccountRow({
   account,
   locale,
@@ -20,7 +20,7 @@ export function AccountRow({
   return (
     <li>
       <Link
-        href={`/accounts/${account.id}/edit`}
+        href={`/accounts/${account.id}`}
         className={`flex min-h-16 items-center gap-3 rounded-xl px-3 transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 ${
           account.archived ? "opacity-60" : ""
         }`}
