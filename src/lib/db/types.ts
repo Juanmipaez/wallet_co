@@ -53,10 +53,56 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"transactions": {
+                  Row: {
+                    "account_id": string,"amount_minor": number,"category_id": string | null,"created_at": string,"date": string,"engine_key": string | null,"fx_rate": number | null,"id": string,"kind": Database["public"]['Enums']["tx_kind"],"merchant": string | null,"note": string | null,"parent_tx_id": string | null,"source": string,"transfer_group_id": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"amount_minor": number,"category_id"?: string | null,"created_at"?: string,"date": string,"engine_key"?: string | null,"fx_rate"?: number | null,"id"?: string,"kind": Database["public"]['Enums']["tx_kind"],"merchant"?: string | null,"note"?: string | null,"parent_tx_id"?: string | null,"source"?: string,"transfer_group_id"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "account_id"?: string,"amount_minor"?: number,"category_id"?: string | null,"created_at"?: string,"date"?: string,"engine_key"?: string | null,"fx_rate"?: number | null,"id"?: string,"kind"?: Database["public"]['Enums']["tx_kind"],"merchant"?: string | null,"note"?: string | null,"parent_tx_id"?: string | null,"source"?: string,"transfer_group_id"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "transactions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "transactions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transactions_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transactions_parent_tx_id_fkey"
+      columns: ["parent_tx_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
-            [_ in never]: never
+            "account_balances": {
+                  Row: {
+                    "account_id": string,"balance_minor": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Functions: {
             "seed_default_categories":
@@ -64,7 +110,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_type": "cash"|"savings"|"checking"|"wallet"|"credit_card"|"loan"|"cdt"|"investment"|"other","category_kind": "income"|"expense"
+            "account_type": "cash"|"savings"|"checking"|"wallet"|"credit_card"|"loan"|"cdt"|"investment"|"other","category_kind": "income"|"expense","tx_kind": "expense"|"income"|"transfer"|"adjustment"|"interest"|"fee"|"installment_interest"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -180,7 +226,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "account_type": ["cash", "savings", "checking", "wallet", "credit_card", "loan", "cdt", "investment", "other"],"category_kind": ["income", "expense"]
+            "account_type": ["cash", "savings", "checking", "wallet", "credit_card", "loan", "cdt", "investment", "other"],"category_kind": ["income", "expense"],"tx_kind": ["expense", "income", "transfer", "adjustment", "interest", "fee", "installment_interest"]
           }
         }
 } as const
