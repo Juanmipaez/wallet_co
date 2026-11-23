@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { parentCandidates, toCategoryColor, toCategoryIcon } from "@/lib/categories/options";
+import {
+  categorySelectOptions,
+  parentCandidates,
+  toCategoryColor,
+  toCategoryIcon,
+} from "@/lib/categories/options";
 import { CATEGORY_COLORS, type CategoryKind } from "@/lib/categories/schemas";
 
 type Row = Parameters<typeof parentCandidates>[0][number];
@@ -46,5 +51,41 @@ describe("toCategoryColor", () => {
   it("falls back to the first swatch for unknown or missing colors", () => {
     expect(toCategoryColor("#000000")).toBe(CATEGORY_COLORS[0]);
     expect(toCategoryColor(null)).toBe(CATEGORY_COLORS[0]);
+  });
+});
+
+describe("categorySelectOptions", () => {
+  const rows: Row[] = [
+    { ...base, id: "t", name: "Transporte" },
+    { ...base, id: "g", name: "Gasolina", parentId: "t" },
+    { ...base, id: "b", name: "Bus", parentId: "t", archived: true },
+    { ...base, id: "o", name: "Otros gastos", isSystem: true },
+    { ...base, id: "m", name: "Mercado" },
+    { ...base, id: "s", name: "Salario", kind: "income" },
+  ];
+
+  it("lists active categories in tree order with parent › child labels", () => {
+    expect(categorySelectOptions(rows, "es-CO")).toEqual([
+      { id: "m", label: "Mercado", kind: "expense" },
+      { id: "s", label: "Salario", kind: "income" },
+      { id: "t", label: "Transporte", kind: "expense" },
+      { id: "g", label: "Transporte › Gasolina", kind: "expense" },
+      { id: "o", label: "Otros gastos", kind: "expense" },
+    ]);
+  });
+
+  it("keeps the archived category an edited transaction already uses", () => {
+    const options = categorySelectOptions(rows, "es-CO", "b");
+    expect(options).toContainEqual({ id: "b", label: "Transporte › Bus", kind: "expense" });
+  });
+
+  it("labels a kept child whose parent is archived with the parent's name", () => {
+    const archivedParent: Row[] = [
+      { ...base, id: "t", name: "Transporte", archived: true },
+      { ...base, id: "g", name: "Gasolina", parentId: "t", archived: true },
+    ];
+    expect(categorySelectOptions(archivedParent, "es-CO", "g")).toEqual([
+      { id: "g", label: "Transporte › Gasolina", kind: "expense" },
+    ]);
   });
 });

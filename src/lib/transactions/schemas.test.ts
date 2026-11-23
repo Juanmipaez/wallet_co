@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  parseTransactionForm,
+  safeReturnPath,
+  transactionAccountId,
+  transactionErrorFromDb,
+} from "@/lib/transactions/schemas";
+
+const ACCOUNT_ID = "a0000000-0000-4000-8000-000000000001";
+const CATEGORY_ID = "c0000000-0000-4000-8000-000000000001";
+
+const valid = {
+  kind: "expense",
+  amount: "25.000",
+  accountId: ACCOUNT_ID,
+  categoryId: CATEGORY_ID,
+  date: "2026-11-21",
+  note: "  Mercado del mes  ",
+};
+
+describe("parseTransactionForm", () => {
+  it("parses an expense as a negative amount in minor units", () => {
+    expect(parseTransactionForm(valid, "COP")).toEqual({
+      ok: true,
+      data: {
+        kind: "expense",
+        amount: -2_500_000n, // 25.000 COP
+        accountId: ACCOUNT_ID,
+        categoryId: CATEGORY_ID,
+        date: "2026-11-21",
+        note: "Mercado del mes",
+      },
+    });
+  });
+
+  it("parses an income as a positive amount", () => {
+    const result = parseTransactionForm({ ...valid, kind: "income", amount: "1,5m" }, "COP");
+    expect(result.ok && result.data.amount).toBe(150_000_000n);
+  });
+
+  it("uses the account's currency for decimals", () => {
+    const result = parseTransactionForm({ ...valid, amount: "12,50" }, "USD");
+    expect(result.ok && result.data.amount).toBe(-1_250n);
+  });
+
+  it("stores an empty note as null", () => {
+    const result = parseTransactionForm({ ...valid, note: "   " }, "COP");
+    expect(result.ok && result.data.note).toBeNull();
+  });
+
+  it.each(["", "0", "abc", "-5.000", "1.23.4"])("rejects the amount %j", (amount) => {
+    expect(parseTransactionForm({ ...valid, amount }, "COP")).toEqual({
+      ok: false,
+      error: "invalidAmount",
+    });
+  });
+
+  it("requires a category", () => {
+    expect(parseTransactionForm({ ...valid, categoryId: "" }, "COP")).toEqual({
+      ok: false,
+      error: "missingCategory",
+    });
+  });
+
+  it("rejects an invalid date", () => {
+    expect(parseTransactionForm({ ...valid, date: "2026-02-30" }, "COP")).toEqual({
+      ok: false,
+      error: "invalidDate",
+    });
+  });
+
+  it("rejects a note over 200 characters", () => {
+    expect(parseTransactionForm({ ...valid, note: "x".repeat(201) }, "COP")).toEqual({
+      ok: false,
+      error: "noteTooLong",
+    });
+  });
+
+  it("rejects a missing account", () => {
+    expect(parseTransactionForm({ ...valid, accountId: "nope" }, "COP")).toEqual({
+      ok: false,
+      error: "accountNotFound",
+    });
+  });
+
+  it("rejects kinds users can't record here", () => {
+    expect(parseTransactionForm({ ...valid, kind: "fee" }, "COP")).toEqual({
+      ok: false,
+      error: "generic",
+    });
+  });
+});
+
+describe("transactionAccountId", () => {
+  it("returns the account id from raw input", () => {
+    expect(transactionAccountId(valid)).toBe(ACCOUNT_ID);
+  });
+
+  it("returns null when it's missing or not a uuid", () => {
+    expect(transactionAccountId({})).toBeNull();
+    expect(transactionAccountId({ accountId: "x" })).toBeNull();
+    expect(transactionAccountId(null)).toBeNull();
+  });
+});
+
+describe("transactionErrorFromDb", () => {
+  it("maps the guard trigger's check violation to categoryMismatch", () => {
+    expect(transactionErrorFromDb("23514")).toBe("categoryMismatch");
+  });
+
+  it("maps anything else to generic", () => {
+    expect(transactionErrorFromDb("42501")).toBe("generic");
+    expect(transactionErrorFromDb(undefined)).toBe("generic");
+  });
+});
+
+describe("safeReturnPath", () => {
+  it("allows the Activity tab and an account page", () => {
+    expect(safeReturnPath("/activity")).toBe("/activity");
+    expect(safeReturnPath(`/accounts/${ACCOUNT_ID}`)).toBe(`/accounts/${ACCOUNT_ID}`);
+  });
+
+  it.each(["https://evil.example", "//evil.example", "/accounts/x", "/settings", undefined])(
+    "falls back to /activity for %j",
+    (value) => {
+      expect(safeReturnPath(value)).toBe("/activity");
+    },
+  );
+});

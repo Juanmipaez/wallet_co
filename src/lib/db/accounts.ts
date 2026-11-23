@@ -13,7 +13,7 @@ export type Account = {
   archived: boolean;
   openingBalance: Minor;
   openingDate: string;
-  /** Derived, never stored. Until transactions exist (#19) it equals the opening balance. */
+  /** Opening balance + sum of transactions, from the account_balances view. Never stored. */
   balance: Minor;
 };
 
@@ -30,7 +30,7 @@ type AccountRow = {
   opening_date: string;
 };
 
-function toAccount(row: AccountRow): Account {
+function toAccount(row: AccountRow, balances: ReadonlyMap<string, Minor>): Account {
   const openingBalance = toMinor(row.opening_balance_minor);
   return {
     id: row.id,
@@ -41,31 +41,46 @@ function toAccount(row: AccountRow): Account {
     archived: row.archived_at !== null,
     openingBalance,
     openingDate: row.opening_date,
-    balance: openingBalance,
+    balance: balances.get(row.id) ?? openingBalance,
   };
 }
 
-/** The signed-in user's accounts (RLS), oldest first. Reads the session. */
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+/** Derived balances by account id (RLS: only the user's accounts). */
+async function fetchBalances(supabase: Client, accountId?: string): Promise<Map<string, Minor>> {
+  let query = supabase.from("account_balances").select("account_id, balance_minor");
+  if (accountId) query = query.eq("account_id", accountId);
+  const { data, error } = await query;
+  if (error) throw error;
+  const balances = new Map<string, Minor>();
+  for (const row of data) {
+    if (row.account_id && row.balance_minor !== null) {
+      balances.set(row.account_id, toMinor(row.balance_minor));
+    }
+  }
+  return balances;
+}
+
+/** The signed-in user's accounts (RLS), oldest first, with balances. Reads the session. */
 export async function listAccounts(): Promise<Account[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("accounts")
-    .select(COLUMNS)
-    .order("sort_order")
-    .order("created_at");
+  const [{ data, error }, balances] = await Promise.all([
+    supabase.from("accounts").select(COLUMNS).order("sort_order").order("created_at"),
+    fetchBalances(supabase),
+  ]);
   if (error) throw error;
-  return data.map(toAccount);
+  return data.map((row) => toAccount(row, balances));
 }
 
 /** One of the user's accounts, or null if it doesn't exist or isn't theirs. */
 export async function getAccount(id: string): Promise<Account | null> {
   if (!z.uuid().safeParse(id).success) return null;
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("accounts")
-    .select(COLUMNS)
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data, error }, balances] = await Promise.all([
+    supabase.from("accounts").select(COLUMNS).eq("id", id).maybeSingle(),
+    fetchBalances(supabase, id),
+  ]);
   if (error) throw error;
-  return data ? toAccount(data) : null;
+  return data ? toAccount(data, balances) : null;
 }
