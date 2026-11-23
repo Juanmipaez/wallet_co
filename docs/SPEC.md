@@ -120,6 +120,21 @@ transactions        (account_id, date date,               -- local date in user 
                      parent_tx_id uuid null)              -- e.g. GMF fee → its outflow
                      unique (account_id, engine_key) where engine_key is not null
 -- tx_kind: expense | income | transfer | adjustment | interest | fee | installment_interest
+-- amount_minor <> 0. Sign by kind: expense, fee, installment_interest < 0;
+--   income, interest > 0; transfer and adjustment either way.
+--   (A refund is not a positive expense in v1: record it as income.)
+-- The account and category must belong to the same user; the category's kind
+--   matches the money's direction (income if amount > 0, else expense).
+-- Users create expense/income/transfer/adjustment; interest, fee and
+--   installment_interest come only from the engine job. Engine rows
+--   (source = 'engine') can't be edited or deleted by users.
+-- Deleting a category moves its transactions to "Otros gastos"/"Otros ingresos".
+-- An account with transactions can't change currency; a category with
+--   transactions can't change kind.
+
+account_balances    VIEW (account_id, balance_minor text)   -- security_invoker
+                     = opening_balance_minor + sum(transactions.amount_minor)
+                     -- text so the bigint sum never passes through a float
 
 transaction_labels  (transaction_id, label_id)  pk(transaction_id, label_id)
 

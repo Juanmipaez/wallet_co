@@ -5,6 +5,7 @@ import {
   type CategoryIcon,
   type CategoryKind,
 } from "@/lib/categories/schemas";
+import { buildCategoryTree } from "@/lib/categories/tree";
 
 type OptionSource = {
   id: string;
@@ -42,4 +43,33 @@ export function toCategoryIcon(value: string | null): CategoryIcon {
 /** A stored color if the form offers it; otherwise the first swatch. */
 export function toCategoryColor(value: string | null): CategoryColor {
   return CATEGORY_COLORS.find((color) => color === value) ?? CATEGORY_COLORS[0];
+}
+
+export type CategorySelectOption = { id: string; label: string; kind: CategoryKind };
+
+/**
+ * Options for a category <select>: active categories in tree order, children
+ * labelled "Parent › Child". `keepId` keeps one archived category (the one an
+ * edited transaction already uses) so the form doesn't silently change it.
+ */
+export function categorySelectOptions(
+  categories: readonly OptionSource[],
+  locale: string,
+  keepId: string | null = null,
+): CategorySelectOption[] {
+  const visible = categories.filter((category) => !category.archived || category.id === keepId);
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  return buildCategoryTree(visible, locale).flatMap(({ category, children }) => {
+    const parentName =
+      category.parentId !== null ? byId.get(category.parentId)?.name : undefined;
+    const label = parentName ? `${parentName} › ${category.name}` : category.name;
+    return [
+      { id: category.id, label, kind: category.kind },
+      ...children.map((child) => ({
+        id: child.id,
+        label: `${category.name} › ${child.name}`,
+        kind: child.kind,
+      })),
+    ];
+  });
 }

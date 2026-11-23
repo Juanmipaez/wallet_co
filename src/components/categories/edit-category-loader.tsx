@@ -2,7 +2,7 @@ import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 
 import { ArchiveCategoryButton } from "@/components/categories/archive-category-button";
-import { BackLink } from "@/components/categories/back-link";
+import { BackLink } from "@/components/shell/back-link";
 import { CategoryForm } from "@/components/categories/category-form";
 import { DeleteCategoryButton } from "@/components/categories/delete-category-button";
 import { buttonVariants } from "@/components/ui/button";

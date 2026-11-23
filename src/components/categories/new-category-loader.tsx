@@ -1,4 +1,4 @@
-import { BackLink } from "@/components/categories/back-link";
+import { BackLink } from "@/components/shell/back-link";
 import { CategoryForm } from "@/components/categories/category-form";
 import { parentCandidates, toCategoryColor, toCategoryIcon } from "@/lib/categories/options";
 import { isCategoryKind } from "@/lib/categories/schemas";

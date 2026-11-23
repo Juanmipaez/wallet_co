@@ -1,0 +1,83 @@
+import Link from "next/link";
+
+import { BackLink } from "@/components/shell/back-link";
+import { TransactionForm } from "@/components/transactions/transaction-form";
+import { buttonVariants } from "@/components/ui/button";
+import { categorySelectOptions } from "@/lib/categories/options";
+import { todayInTimeZone } from "@/lib/dates";
+import { listAccounts } from "@/lib/db/accounts";
+import { listCategories } from "@/lib/db/categories";
+import { getProfilePrefs } from "@/lib/db/profile";
+import type { Messages } from "@/lib/i18n";
+import { safeReturnPath } from "@/lib/transactions/schemas";
+
+/**
+ * New-transaction form. `?account=<id>` pre-selects the account (from its page)
+ * and returns there after saving. Reads the session and search params: render
+ * inside <Suspense>.
+ */
+export async function NewTransactionLoader({
+  searchParams,
+  messages: m,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  messages: Messages["transactions"];
+}) {
+  const { account: accountParam } = await searchParams;
+  const [accounts, categories, prefs] = await Promise.all([
+    listAccounts(),
+    listCategories(),
+    getProfilePrefs(),
+  ]);
+  const active = accounts.filter((account) => !account.archived);
+  const preselected = active.find((account) => account.id === accountParam);
+  const returnTo = safeReturnPath(preselected ? `/accounts/${preselected.id}` : "/activity");
+
+  const header = (
+    <div className="flex flex-col gap-1">
+      <BackLink href={returnTo} label={m.form.back} />
+      <h2 className="font-heading text-xl font-semibold tracking-tight">{m.form.newTitle}</h2>
+    </div>
+  );
+
+  const first = preselected ?? active[0];
+  if (!first) {
+    return (
+      <div className="flex flex-col gap-6 py-6">
+        {header}
+        <div className="flex flex-col items-center gap-6 py-10 text-center">
+          <p className="max-w-xs text-sm text-muted-foreground">{m.noAccounts}</p>
+          <Link href="/accounts/new" className={buttonVariants({ className: "h-11 w-full max-w-xs" })}>
+            {m.createAccount}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6 py-6">
+      {header}
+      <TransactionForm
+        messages={m.form}
+        locale={prefs.locale}
+        returnTo={returnTo}
+        accounts={active.map(({ id, name, currency, openingDate }) => ({
+          id,
+          name,
+          currency,
+          openingDate,
+        }))}
+        categories={categorySelectOptions(categories, prefs.locale)}
+        defaults={{
+          kind: "expense",
+          amount: "",
+          accountId: first.id,
+          categoryId: "",
+          date: todayInTimeZone(new Date(), prefs.timezone),
+          note: "",
+        }}
+      />
+    </div>
+  );
+}

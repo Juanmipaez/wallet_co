@@ -1,7 +1,7 @@
 import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 
-import { BackLink } from "@/components/categories/back-link";
+import { BackLink } from "@/components/shell/back-link";
 import { CategoryRow } from "@/components/categories/category-row";
 import { buttonVariants } from "@/components/ui/button";
 import { CATEGORY_KINDS, isCategoryKind } from "@/lib/categories/schemas";
