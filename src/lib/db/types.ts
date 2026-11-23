@@ -19,6 +19,26 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"categories": {
+                  Row: {
+                    "archived_at": string | null,"color": string | null,"created_at": string,"icon": string | null,"id": string,"is_fixed": boolean,"is_system": boolean,"kind": Database["public"]['Enums']["category_kind"],"name": string,"parent_id": string | null,"system_key": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"color"?: string | null,"created_at"?: string,"icon"?: string | null,"id"?: string,"is_fixed"?: boolean,"is_system"?: boolean,"kind": Database["public"]['Enums']["category_kind"],"name": string,"parent_id"?: string | null,"system_key"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"color"?: string | null,"created_at"?: string,"icon"?: string | null,"id"?: string,"is_fixed"?: boolean,"is_system"?: boolean,"kind"?: Database["public"]['Enums']["category_kind"],"name"?: string,"parent_id"?: string | null,"system_key"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "categories_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "base_currency": string,"created_at": string,"display_name": string | null,"invite_code_used": string | null,"locale": string,"timezone": string,"updated_at": string,"user_id": string
@@ -39,10 +59,12 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "seed_default_categories":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           }
           }
           Enums: {
-            "account_type": "cash"|"savings"|"checking"|"wallet"|"credit_card"|"loan"|"cdt"|"investment"|"other"
+            "account_type": "cash"|"savings"|"checking"|"wallet"|"credit_card"|"loan"|"cdt"|"investment"|"other","category_kind": "income"|"expense"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -158,7 +180,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "account_type": ["cash", "savings", "checking", "wallet", "credit_card", "loan", "cdt", "investment", "other"]
+            "account_type": ["cash", "savings", "checking", "wallet", "credit_card", "loan", "cdt", "investment", "other"],"category_kind": ["income", "expense"]
           }
         }
 } as const
