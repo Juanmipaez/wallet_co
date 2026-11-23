@@ -96,8 +96,17 @@ account_rates       (account_id, rate_ea numeric(12,8), effective_from date)  --
 
 categories          (name, kind ('income'|'expense'), parent_id null, icon, color,
                      is_fixed bool default false,   -- fixed vs flexible (safe-to-spend)
-                     is_system bool default false,  -- e.g. "Interest & fees", "Adjustments"
+                     is_system bool default false,  -- created by the app, can't be deleted/archived
+                     system_key text null,          -- how engines find system rows (never by name)
                      archived_at)
+                     unique (user_id, system_key)
+                     unique (user_id, kind, parent_id, lower(name)) nulls not distinct
+-- Two levels max; a child has its parent's kind; system categories are top-level
+-- and can't have children. Deleting a parent deletes its children.
+-- system_key: interest_fees, adjustments_out, other_expense (expense);
+--             savings_interest, adjustments_in, other_income (income).
+-- "Otros gastos"/"Otros ingresos" are system rows so they always exist as the
+-- fallback category (e.g. for transactions whose category is deleted).
 
 labels              (name, color)  unique (user_id, lower(name))
 

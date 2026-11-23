@@ -187,7 +187,7 @@ git merge main                # bring main's changes in; fix conflicts if any
 ```
 
 - **Types:** `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`, `style`, `ci`, `build`.
-- **Scopes in this repo:** `finance`, `db`, `auth`, `ui`, `budget`, `accounts`, `tx`, `fx`, `pwa`, `i18n`, `cron`, `claude`, `github`, `deps`.
+- **Scopes in this repo:** `finance`, `db`, `auth`, `ui`, `budget`, `accounts`, `categories`, `tx`, `fx`, `pwa`, `i18n`, `cron`, `claude`, `github`, `deps`.
 - Imperative mood: "add", not "added" or "adds". Test: *"If applied, this commit will … add quick-add keypad sheet."*
 
 Good:
