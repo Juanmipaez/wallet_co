@@ -1,8 +1,8 @@
 import { expect, test as setup } from "@playwright/test";
 
-import { readSignInCode } from "./helpers/mailpit";
 import { m } from "./helpers/messages";
 import { AUTH_FILE, E2E_ACCOUNT, E2E_SECOND_ACCOUNT } from "./helpers/paths";
+import { signUpAndOnboard } from "./helpers/sign-up";
 
 /**
  * Signs up a brand-new user through the real login page (email + code),
@@ -12,20 +12,7 @@ import { AUTH_FILE, E2E_ACCOUNT, E2E_SECOND_ACCOUNT } from "./helpers/paths";
 setup("sign up, onboard and create the accounts", async ({ page, request }) => {
   const email = `e2e-${Date.now()}@example.test`;
 
-  await page.goto("/login");
-  await page.getByLabel(m.login.emailLabel).fill(email);
-  await page.getByRole("button", { name: m.login.sendCode }).click();
-  await expect(page.getByRole("heading", { name: m.login.codeTitle })).toBeVisible();
-
-  const code = await readSignInCode(request, email);
-  // Six digits auto-submit the code.
-  await page.getByRole("textbox").fill(code);
-
-  // A new user gets the welcome step (it may render without a URL change).
-  const name = page.getByLabel(m.welcome.nameLabel);
-  await name.fill("E2E");
-  await page.getByRole("button", { name: m.welcome.submit }).click();
-  await expect(name).toBeHidden();
+  await signUpAndOnboard(page, request, email);
 
   // The first one is the default account in quick-add; the second is for transfers.
   for (const [accountName, balance] of [

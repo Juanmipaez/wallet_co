@@ -71,7 +71,9 @@ export const esCO = {
   },
   accounts: {
     total: "Total",
-    totalExcludes: "No incluye cuentas en {currencies} (llega con tasas de cambio).",
+    totalConverted: "Incluye {currencies} con la tasa del {date}.",
+    totalStale: "La tasa de {currencies} es del {date}: aún no hay una más reciente.",
+    totalExcludes: "No incluye cuentas en {currencies}: aún no hay tasa de cambio.",
     add: "Agregar cuenta",
     empty: "Aún no tienes cuentas. Agrega la primera: tu billetera, tu cuenta de ahorros o tu tarjeta.",
     archivedSection: "Archivadas",

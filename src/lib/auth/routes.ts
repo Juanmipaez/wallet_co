@@ -6,6 +6,14 @@ function isAuthHandler(pathname: string): boolean {
   return pathname.startsWith("/auth/");
 }
 
+/**
+ * Cron routes (Vercel Cron, no session): always reachable. Each one checks
+ * the CRON_SECRET bearer token itself.
+ */
+function isCronRoute(pathname: string): boolean {
+  return pathname.startsWith("/api/cron/");
+}
+
 export type SessionState =
   | { isSignedIn: false }
   | { isSignedIn: true; isOnboarded: boolean };
@@ -25,7 +33,7 @@ export function resolveRouteAccess(
   search: string,
   session: SessionState,
 ): RouteAccess {
-  if (isAuthHandler(pathname)) return { action: "allow" };
+  if (isAuthHandler(pathname) || isCronRoute(pathname)) return { action: "allow" };
 
   if (!session.isSignedIn) {
     if (pathname === LOGIN_PATH) return { action: "allow" };
