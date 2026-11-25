@@ -24,7 +24,7 @@ The commit history must be the owner's own work. **You never change git state.**
 - Tailwind CSS + shadcn/ui components (in `src/components/ui/`) + Motion for animation.
 - Supabase: Postgres, Auth (Google + email one-time code), Row Level Security. Supabase CLI for local dev and migrations.
 - zod for all validation (forms, server actions, `engine_settings` JSON).
-- decimal.js for all rate math. Vitest for unit tests, Playwright for e2e (added in M4).
+- decimal.js for all rate math. Vitest for unit tests, Playwright for e2e (in `e2e/`, Chromium at 375 px).
 - Hosting: Vercel, with Vercel Cron for the nightly engine job.
 
 Use the latest stable versions at scaffold time. Ask before adding any dependency not listed here.
@@ -35,6 +35,7 @@ Use the latest stable versions at scaffold time. Ask before adding any dependenc
 - `pnpm dev` — run the app locally
 - `pnpm lint` / `pnpm typecheck` / `pnpm test` — must all pass before a task is done
 - `pnpm test src/lib/finance` — finance engine tests only
+- `pnpm test:e2e` — end-to-end tests in a real browser (needs `supabase start`; starts `pnpm dev` itself)
 - `supabase start` — local Postgres + Auth
 - `supabase migration new <name>` — create a migration
 - `supabase db reset` — rebuild local DB from migrations + seed
@@ -86,7 +87,7 @@ docs/GIT_WORKFLOW.md    # branches, commit messages, PRs, releases
 - For any feature touching money math, the schema, or more than ~3 files: write a short plan first (files, migration, tests) and wait for approval.
 - For finance engine work: write or update the test first, using the fixtures in SPEC §6 (BBVA statement, Nu cajita example). Show the expected vs. actual numbers.
 - Work milestone by milestone (SPEC §4). Don't build roadmap items (SPEC §3.2) unless asked.
-- Before saying a task is done: run `pnpm lint && pnpm typecheck && pnpm test` and report the result. For UI changes, also check the page at mobile width. Then give the commit plan (see Git above).
+- Before saying a task is done: run `pnpm lint && pnpm typecheck && pnpm test` and report the result. For UI changes, add or update an e2e test in `e2e/` and run `pnpm test:e2e`. Then give the commit plan (see Git above).
 - When you learn a bank-specific behavior (e.g., how a bank computes installments), add it to SPEC §6 with the evidence, not just to the code.
 - When a choice changes the architecture (new dependency or service, a schema pattern, a spec rule reversed), draft an ADR in `docs/adr/` with the template in `docs/adr/README.md` and add it to the index.
 - When a task is meant to close a GitHub issue, say which one so the owner can write `Closes #N` in the PR.
