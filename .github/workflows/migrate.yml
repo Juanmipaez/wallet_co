@@ -1,0 +1,47 @@
+name: Migrate production
+
+# Applies new migrations to the production database after they merge, so a
+# Vercel deploy never runs against a schema that's behind (README › Deployment).
+# Pull requests already ran every migration from scratch in CI ("Database tests").
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+  # Manual re-run from the Actions tab (e.g. after fixing the secret).
+  workflow_dispatch:
+
+# One run at a time against production; a second merge waits for the first.
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Apply migrations to production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Repo secret: supabase.com → Account → Access Tokens. The CLI uses it to
+      # open a temporary login role, so no database password is needed.
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      # Not a secret: also in supabase/config.toml ([remotes.production]).
+      PROJECT_REF: aklytpjsaaxrbvksnwnc
+    steps:
+      - uses: actions/checkout@v7
+
+      # Keep in step with the CLI version used locally and in CI.
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.1.0
+
+      # In CLI 3.x a plain `db push` targets the local stack: always pass --remote.
+      - name: Show the migrations that will run
+        run: supabase db push --remote="$PROJECT_REF" --dry-run
+
+      # --yes: hosted pushes need it when nobody is there to answer the prompt.
+      - name: Apply them
+        run: supabase db push --remote="$PROJECT_REF" --yes
