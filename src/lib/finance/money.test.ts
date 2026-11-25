@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { D } from "./decimal";
 import {
   currencyExponent,
+  decimalToMinor,
+  minorToDecimal,
   formatAmountInput,
   formatMoney,
   minor,
@@ -143,5 +146,30 @@ describe("sumMinor", () => {
       9_007_199_254_741_000n,
     );
     expect(sumMinor([])).toBe(0n);
+  });
+});
+
+describe("minorToDecimal / decimalToMinor", () => {
+  it("converts minor units to exact major units", () => {
+    expect(minorToDecimal(minor(12_345_678n), "COP").toString()).toBe("123456.78");
+    expect(minorToDecimal(minor(-150n), "USD").toString()).toBe("-1.5");
+    expect(minorToDecimal(minor(500n), "JPY").toString()).toBe("500");
+  });
+
+  it("round-trips without loss", () => {
+    const largest = minor(999_999_999_999_999n); // just under the 10^13 major-unit limit
+    expect(decimalToMinor(minorToDecimal(largest, "COP"), "COP")).toBe(largest);
+    expect(decimalToMinor(minorToDecimal(minor(-1n), "COP"), "COP")).toBe(-1n);
+  });
+
+  it("rounds half-up to the currency's minor unit", () => {
+    expect(decimalToMinor(new D("0.665"), "COP")).toBe(67n);
+    expect(decimalToMinor(new D("0.664"), "COP")).toBe(66n);
+    expect(decimalToMinor(new D("166.5"), "JPY")).toBe(167n);
+  });
+
+  it("rejects values at or beyond the amount limit", () => {
+    expect(decimalToMinor(new D("1e13"), "COP")).toBeNull();
+    expect(decimalToMinor(new D("9999999999999.99"), "COP")).toBe(999_999_999_999_999n);
   });
 });
