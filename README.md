@@ -141,7 +141,11 @@ pnpm db:types                   # regenerate src/lib/db/types.ts and commit it w
 - **Database and auth:** a Supabase cloud project, linked with `supabase link --project-ref aklytpjsaaxrbvksnwnc`. Previews share the production database.
 - **Vercel environment variables** (Production and Preview): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from Supabase → Settings → API Keys. Never add the secret key.
 
-After merging a migration to `main`, apply it to production:
+**Migrations reach production automatically.** When a merge to `main` touches `supabase/migrations/`, the **Migrate production** workflow (`.github/workflows/migrate.yml`) runs `supabase db push` against the cloud project. It needs one repository secret, `SUPABASE_ACCESS_TOKEN` (supabase.com → Account → Access Tokens), added under GitHub → Settings → Secrets and variables → Actions. Vercel deploys at the same time, so for about a minute the new code may run before its migration; migrations only add things, so that's at worst a short error on the new feature.
+
+Previews share the production database, so a PR that adds a migration can't be fully tried on its preview URL until it's merged.
+
+If the workflow fails, fix the cause, re-run it from the Actions tab, or apply the migrations by hand:
 
 ```bash
 supabase db push --remote --dry-run   # shows which migrations would run
