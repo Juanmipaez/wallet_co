@@ -2,8 +2,10 @@ import type { AccountType } from "@/lib/finance/accounts";
 import { todayInTimeZone } from "@/lib/dates";
 import { listAccounts } from "@/lib/db/accounts";
 import { listCategories, type Category } from "@/lib/db/categories";
+import { listLabels, type Label } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { createClient } from "@/lib/db/server";
+import { sortByName } from "@/lib/labels/sort";
 
 /** What the quick-add sheet needs. Plain JSON (no Map, no bigint): it crosses a server action. */
 export type QuickAddData = {
@@ -20,14 +22,17 @@ export type QuickAddData = {
   lastByCategory: Record<string, string>;
   /** The account of the most recently entered transaction (a transfer's "from"). */
   lastOverall: string | null;
+  /** The user's labels, sorted by name. */
+  labels: Label[];
 };
 
 /** Reads the session: call from a server action or server component. */
 export async function loadQuickAddData(): Promise<QuickAddData> {
   const supabase = await createClient();
-  const [accounts, categories, prefs, usageResult, lastResult] = await Promise.all([
+  const [accounts, categories, labels, prefs, usageResult, lastResult] = await Promise.all([
     listAccounts(),
     listCategories(),
+    listLabels(),
     getProfilePrefs(),
     supabase.from("category_usage").select("category_id, use_count, last_account_id"),
     supabase
@@ -61,5 +66,6 @@ export async function loadQuickAddData(): Promise<QuickAddData> {
     usage,
     lastByCategory,
     lastOverall: lastResult.data?.account_id ?? null,
+    labels: sortByName(labels, prefs.locale),
   };
 }

@@ -10,7 +10,11 @@ import type { Messages } from "@/lib/i18n";
 export function QuickAdd({
   messages,
 }: {
-  messages: { quickAdd: Messages["quickAdd"]; errors: Messages["transactions"]["form"]["errors"] };
+  messages: {
+    quickAdd: Messages["quickAdd"];
+    errors: Messages["transactions"]["form"]["errors"];
+    labels: Messages["labels"]["picker"];
+  };
 }) {
   return (
     <Toast.Provider limit={1}>
