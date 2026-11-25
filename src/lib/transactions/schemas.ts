@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { isIsoDate } from "@/lib/dates";
-import { minor, parseAmount, type Minor } from "@/lib/finance/money";
+import { evaluateAmount } from "@/lib/finance/calc";
+import type { Minor } from "@/lib/finance/money";
 import { ENTRY_KINDS, signedAmount, type EntryKind } from "@/lib/finance/transactions";
 import type { Messages } from "@/lib/i18n";
 
@@ -38,8 +39,9 @@ export function transactionAccountId(input: unknown): string | null {
 }
 
 /**
- * Validates the transaction form. The amount is typed positive (with 25k / 1,5m
- * shortcuts) in the account's currency; the kind gives it its sign.
+ * Validates the transaction form (full form and quick-add). The amount is typed
+ * positive in the account's currency, as a number (25k, 1,5m) or a pad
+ * expression (25k+3.500×2); the kind gives it its sign.
  */
 export function parseTransactionForm(
   input: unknown,
@@ -55,8 +57,9 @@ export function parseTransactionForm(
   }
   const { kind, amount, accountId, categoryId, date, note } = parsed.data;
 
-  const magnitude = parseAmount(amount, currency);
-  if (magnitude === null || magnitude === minor(0n)) return { ok: false, error: "invalidAmount" };
+  // A plain amount or a pad expression ("25k+3.500×2"); always positive.
+  const magnitude = evaluateAmount(amount, currency);
+  if (magnitude === null) return { ok: false, error: "invalidAmount" };
   if (categoryId === "") return { ok: false, error: "missingCategory" };
   if (!isIsoDate(date)) return { ok: false, error: "invalidDate" };
 

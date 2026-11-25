@@ -145,3 +145,20 @@ export function toDbAmount(value: Minor): string {
 export function sumMinor(values: readonly Minor[]): Minor {
   return minor(values.reduce<bigint>((total, value) => total + value, 0n));
 }
+
+/** Minor units → an exact Decimal in major units (12.345.678 COP minor → 123456.78). */
+export function minorToDecimal(value: Minor, currency: string): D {
+  return new D(value.toString()).dividedBy(new D(10).pow(currencyExponent(currency)));
+}
+
+/**
+ * A Decimal in major units → minor units, rounded half-up to the currency's
+ * minor unit. Null at or beyond the typed-amount limit (same as parseAmount).
+ */
+export function decimalToMinor(value: D, currency: string): Minor | null {
+  if (value.abs().greaterThanOrEqualTo(MAX_MAJOR)) return null;
+  const units = value
+    .times(new D(10).pow(currencyExponent(currency)))
+    .toDecimalPlaces(0, D.ROUND_HALF_UP);
+  return minor(BigInt(units.toFixed(0)));
+}

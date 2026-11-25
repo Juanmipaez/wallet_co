@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { dbBigint } from "@/lib/db/amounts";
+import { loadQuickAddData, type QuickAddData } from "@/lib/db/quick-add";
 import { createClient } from "@/lib/db/server";
 import {
   parseTransactionForm,
@@ -49,19 +50,63 @@ function toRow(data: TransactionFormData) {
   };
 }
 
-export async function createTransaction(
+/** Validates and inserts one transaction; shared by the full form and quick-add. */
+async function insertTransaction(
+  supabase: Client,
   input: TransactionFormInput,
-  returnTo: string,
-): Promise<ActionResult<never, TransactionErrorKey>> {
-  const supabase = await createClient();
+): Promise<ActionResult<{ id: string }, TransactionErrorKey>> {
   const parsed = await parseForAccount(supabase, input);
   if (!parsed.ok) return parsed;
 
   // user_id comes from its default (auth.uid()); RLS and transactions_guard check the rest.
-  const { error } = await supabase.from("transactions").insert(toRow(parsed.data));
+  const { data, error } = await supabase
+    .from("transactions")
+    .insert(toRow(parsed.data))
+    .select("id")
+    .single();
   if (error) return { ok: false, error: transactionErrorFromDb(error.code) };
+  return { ok: true, data };
+}
+
+export async function createTransaction(
+  input: TransactionFormInput,
+  returnTo: string,
+): Promise<ActionResult<never, TransactionErrorKey>> {
+  const result = await insertTransaction(await createClient(), input);
+  if (!result.ok) return result;
 
   redirect(safeReturnPath(returnTo));
+}
+
+/**
+ * Quick-add save (SPEC §8.1). No redirect: the sheet closes, the page refreshes
+ * and the toast's Undo needs the new id.
+ */
+export async function quickAddTransaction(
+  input: TransactionFormInput,
+): Promise<ActionResult<{ id: string }, TransactionErrorKey>> {
+  return insertTransaction(await createClient(), input);
+}
+
+/** Quick-add Undo: deletes the transaction just saved. No redirect. */
+export async function undoTransaction(
+  id: string,
+): Promise<ActionResult<null, TransactionErrorKey>> {
+  if (!z.uuid().safeParse(id).success) return { ok: false, error: "notFound" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("transactions").delete().eq("id", id).select("id");
+  if (error) return { ok: false, error: "generic" };
+  if (data.length === 0) return { ok: false, error: "notFound" };
+  return { ok: true, data: null };
+}
+
+/** Everything the quick-add sheet needs, loaded when it opens (not by the layout). */
+export async function getQuickAddData(): Promise<ActionResult<QuickAddData>> {
+  try {
+    return { ok: true, data: await loadQuickAddData() };
+  } catch {
+    return { ok: false, error: "generic" };
+  }
 }
 
 export async function updateTransaction(
@@ -90,11 +135,8 @@ export async function deleteTransaction(
   id: string,
   returnTo: string,
 ): Promise<ActionResult<never, TransactionErrorKey>> {
-  if (!z.uuid().safeParse(id).success) return { ok: false, error: "notFound" };
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("transactions").delete().eq("id", id).select("id");
-  if (error) return { ok: false, error: "generic" };
-  if (data.length === 0) return { ok: false, error: "notFound" };
+  const result = await undoTransaction(id);
+  if (!result.ok) return result;
 
   redirect(safeReturnPath(returnTo));
 }

@@ -136,6 +136,10 @@ account_balances    VIEW (account_id, balance_minor text)   -- security_invoker
                      = opening_balance_minor + sum(transactions.amount_minor)
                      -- text so the bigint sum never passes through a float
 
+category_usage      VIEW (category_id, use_count int, last_account_id)  -- security_invoker
+                     -- use_count: transactions in the last 90 days (quick-add chip order)
+                     -- last_account_id: account of the latest transaction (date, created_at)
+
 transaction_labels  (transaction_id, label_id)  pk(transaction_id, label_id)
 
 card_purchases      (transaction_id pk, installments int,           -- 1..48
@@ -262,6 +266,14 @@ For any outflow (expense, outgoing transfer leg) from an account with `currency 
 6. Save → haptic-like animation, sheet closes, toast with **Undo**.
 
 Target: amount + category + save = **3 taps** for the common case.
+
+**As built (#20):**
+- Pad: `7 8 9 ÷ / 4 5 6 × / 1 2 3 − / , 0 ⌫ + / 000 k m ✓`. Holding ⌫ clears. `×`/`÷` bind tighter than `+`/`−`; the math is exact (decimal.js) and rounds half-up to the currency's minor unit once, at the end (`src/lib/finance/calc.ts`). A result ≤ 0, a division by zero or a half-typed expression can't be saved. The full transaction form accepts the same expressions.
+- Chips: "usage" = transactions in the last 90 days (`category_usage` view). Ties and unused categories go alphabetically, system categories last. A category picked from "more" takes the last chip's place.
+- Account: last used with the chosen category → last used at all → first active account; a manual pick wins.
+- Transfer joins the toggle with #21; labels with #22; installments with M2. The expander holds date and note for now.
+- Undo toast stays 5 s; Undo deletes the transaction. The sheet and toast don't slide with `prefers-reduced-motion`.
+- The sheet loads its data when opened (never in the layout), so it never slows a page down.
 
 ### 8.2 Look & feel
 

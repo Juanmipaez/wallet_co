@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { QuickAdd } from "@/components/quick-add/quick-add";
 import { AppHeader } from "@/components/shell/app-header";
 import { CurrentAppHeader } from "@/components/shell/current-app-header";
 import { CurrentTabBar } from "@/components/shell/current-tab-bar";
@@ -13,7 +14,8 @@ import { getMessages } from "@/lib/i18n";
  * Shell text uses the default locale until the profile locale is wired in.
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
-  const m = getMessages(DEFAULT_LOCALE).nav;
+  const messages = getMessages(DEFAULT_LOCALE);
+  const m = messages.nav;
 
   return (
     <div className="flex min-h-full flex-1 flex-col md:pl-24">
@@ -22,13 +24,18 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={<AppHeader messages={m} pathname={null} />}>
         <CurrentAppHeader messages={m} />
       </Suspense>
-      {/* Bottom padding keeps content clear of the fixed tab bar + home indicator. */}
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col pr-[max(env(safe-area-inset-right),1rem)] pb-[calc(3.5rem+env(safe-area-inset-bottom)+1.5rem)] pl-[max(env(safe-area-inset-left),1rem)] md:pb-8">
+      {/* Bottom padding keeps content clear of the fixed tab bar, the home
+          indicator and the quick-add "+" (3.5rem + 1rem gap above the bar). */}
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col pr-[max(env(safe-area-inset-right),1rem)] pb-[calc(3.5rem+env(safe-area-inset-bottom)+5.5rem)] pl-[max(env(safe-area-inset-left),1rem)] md:pb-28">
         {children}
       </div>
       <Suspense fallback={<TabBar messages={m} pathname={null} />}>
         <CurrentTabBar messages={m} />
       </Suspense>
+      {/* Client-only; loads its data when opened, so it never blocks a page. */}
+      <QuickAdd
+        messages={{ quickAdd: messages.quickAdd, errors: messages.transactions.form.errors }}
+      />
     </div>
   );
 }
