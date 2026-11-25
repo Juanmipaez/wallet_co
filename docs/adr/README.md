@@ -10,6 +10,7 @@ Short documents that record an important technical decision, why it was made, an
 | [0004](0004-explicit-grants-and-tested-rls.md) | Explicit table grants and pgTAP-tested RLS | Accepted |
 | [0005](0005-email-code-sign-in.md) | Email one-time code instead of magic link | Accepted |
 | [0006](0006-gmail-smtp-for-auth-email.md) | Gmail SMTP for sign-in emails | Accepted |
+| [0007](0007-db-functions-for-multi-row-writes.md) | Postgres functions for writes that must touch several rows at once | Proposed |
 
 ## Template
 
