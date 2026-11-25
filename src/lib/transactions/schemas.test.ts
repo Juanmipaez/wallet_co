@@ -39,6 +39,11 @@ describe("parseTransactionForm", () => {
     expect(result.ok && result.data.amount).toBe(150_000_000n);
   });
 
+  it("accepts a quick-add pad expression", () => {
+    const result = parseTransactionForm({ ...valid, amount: "25k+3.500×2" }, "COP");
+    expect(result.ok && result.data.amount).toBe(-3_200_000n);
+  });
+
   it("uses the account's currency for decimals", () => {
     const result = parseTransactionForm({ ...valid, amount: "12,50" }, "USD");
     expect(result.ok && result.data.amount).toBe(-1_250n);
@@ -49,7 +54,7 @@ describe("parseTransactionForm", () => {
     expect(result.ok && result.data.note).toBeNull();
   });
 
-  it.each(["", "0", "abc", "-5.000", "1.23.4"])("rejects the amount %j", (amount) => {
+  it.each(["", "0", "abc", "-5.000", "1.23.4", "5−10", "5÷0", "25k+"])("rejects the amount %j", (amount) => {
     expect(parseTransactionForm({ ...valid, amount }, "COP")).toEqual({
       ok: false,
       error: "invalidAmount",
