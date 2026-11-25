@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { pickAccount, rankCategoryChips, type ChipSource } from "@/lib/transactions/quick-add";
+import {
+  pickAccount,
+  rankCategoryChips,
+  transferTargets,
+  type ChipSource,
+} from "@/lib/transactions/quick-add";
 
 const cat = (id: string, name: string, extra: Partial<ChipSource> = {}): ChipSource => ({
   id,
@@ -96,5 +101,27 @@ describe("pickAccount", () => {
     expect(pickAccount({ categoryId: null, lastByCategory, lastOverall: null, active: [] })).toBe(
       null,
     );
+  });
+});
+
+describe("transferTargets", () => {
+  const accounts = [
+    { id: "nequi", currency: "COP" },
+    { id: "bbva", currency: "COP" },
+    { id: "wise", currency: "USD" },
+    { id: "nu", currency: "COP" },
+  ];
+
+  it("offers the other accounts in the same currency, in display order", () => {
+    expect(transferTargets(accounts, "nequi").map((a) => a.id)).toEqual(["bbva", "nu"]);
+  });
+
+  it("follows the currency of the source account", () => {
+    expect(transferTargets(accounts, "wise")).toEqual([]);
+  });
+
+  it("offers nothing without a source account", () => {
+    expect(transferTargets(accounts, null)).toEqual([]);
+    expect(transferTargets(accounts, "gone")).toEqual([]);
   });
 });
