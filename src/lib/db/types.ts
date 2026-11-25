@@ -45,6 +45,20 @@ isOneToOne: false
       referencedColumns: ["category_id"]
     }
                   ]
+                },"fx_rates": {
+                  Row: {
+                    "created_at": string,"date": string,"quote": string,"rate_per_usd": number,"source": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"date": string,"quote": string,"rate_per_usd": number,"source": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"date"?: string,"quote"?: string,"rate_per_usd"?: number,"source"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"labels": {
                   Row: {
                     "color": string | null,"created_at": string,"id": string,"name": string,"updated_at": string,"user_id": string
@@ -184,6 +198,11 @@ isOneToOne: false
           Functions: {
             "create_transfer":
 { Args: { "amount_minor": number,"date": string,"from_account_id": string,"note"?: string,"to_account_id": string }; Returns: string
+                           },
+"fx_rates_on":
+{ Args: { "p_date": string }; Returns: {
+              "date": string,"quote": string,"rate_per_usd": string
+            }[]
                            },
 "seed_default_categories":
 { Args: { "p_user_id": string }; Returns: undefined
