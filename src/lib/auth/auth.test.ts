@@ -89,6 +89,14 @@ describe("resolveRouteAccess", () => {
     });
   });
 
+  it("lets the cron routes through without a session (they check CRON_SECRET)", () => {
+    expect(resolveRouteAccess("/api/cron/fx", "", SIGNED_OUT)).toEqual({ action: "allow" });
+    expect(resolveRouteAccess("/api/cronjob", "", SIGNED_OUT)).toEqual({
+      action: "redirect",
+      to: "/login?next=%2Fapi%2Fcronjob",
+    });
+  });
+
   it("lets signed-out users open /login and the auth handlers", () => {
     expect(resolveRouteAccess("/login", "", SIGNED_OUT)).toEqual({ action: "allow" });
     expect(resolveRouteAccess("/auth/callback", "?code=x", SIGNED_OUT)).toEqual({

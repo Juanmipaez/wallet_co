@@ -8,3 +8,12 @@ import { toDbAmount, type Minor } from "@/lib/finance/money";
 export function dbBigint(value: Minor): number {
   return toDbAmount(value) as unknown as number;
 }
+
+/**
+ * Value for a `numeric` column (e.g. an exchange rate) from an exact decimal
+ * string. Same reason as `dbBigint`: the generated types say `number`.
+ */
+export function dbNumeric(value: string): number {
+  if (!/^-?\d+(\.\d+)?$/.test(value)) throw new Error(`Not a decimal: ${value}`);
+  return value as unknown as number;
+}
