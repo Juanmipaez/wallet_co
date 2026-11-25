@@ -177,8 +177,14 @@ budget_months       (month char(7) 'YYYY-MM')  unique (user_id, month)
 budget_assignments  (budget_month_id, category_id, amount_minor bigint)  -- base currency
                      unique (budget_month_id, category_id)
 
-fx_rates            (date date, quote char(3), rate_per_usd numeric(20,10))  -- global
+fx_rates            (date date, quote char(3), rate_per_usd numeric(20,10),  -- global
+                     source ('trm'|'ecb'), created_at, updated_at)
                      pk (date, quote)
+-- Units of `quote` per 1 USD on that day (ADR 0008). USD is always 1 and isn't
+--   stored. No id/user_id: one global row per day and currency. Signed-in users
+--   read; only the cron route writes (secret key).
+-- fx_rates_on(date) returns each quote's latest rate on or before the date,
+--   with that rate's own date (older = no rate that day), as text.
 
 institution_presets (code pk, name, country, color, logo_url, defaults jsonb)  -- global
 ```
@@ -272,7 +278,9 @@ For any outflow (expense, outgoing transfer leg) from an account with `currency 
 ## 7. Multi-currency
 
 - `fx_rates` stores **quote per USD** per day; any pair converts via USD cross: $\text{rate}_{A\to B} = r_B / r_A$.
-- Daily fetch in the same cron. Sources to evaluate at implementation: official **TRM** (USD/COP, datos.gov.co) for COP, plus a free rates API covering EUR, MXN, etc. Missing day → use last known rate and flag it.
+- Sources (ADR 0008): **COP** from the official **TRM** (datos.gov.co dataset `32sa-8pi3`), one row per day of each TRM's validity range, so weekends and holidays have their official rate. **Other currencies** from the **ECB** reference rates via Frankfurter v2 (`providers=ECB`, never the blended rate). Both free, no key.
+- Daily fetch: `GET /api/cron/fx` (Vercel Cron, `CRON_SECRET`), 05:10 UTC = 00:10 Bogotá, separate from the engines job (§6.5). Catches up from the last stored day per source (from 2026-01-01 on the first run) and upserts by `(date, quote)`: idempotent.
+- Missing day → use the last known rate. A rate more than **4 days** old is flagged as stale in the UI.
 - Cross-currency transfer = two `transfer` rows sharing `transfer_group_id`; each stores its own `amount_minor` in its account's currency and the implied `fx_rate`. Never derive one leg from the other after the fact.
 - Reports and budget convert to base currency **at the transaction date's rate**. Net worth converts at **today's** rate.
 
