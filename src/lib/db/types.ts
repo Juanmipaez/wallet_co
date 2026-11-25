@@ -37,6 +37,12 @@ export type Database = {
 isOneToOne: false
       referencedRelation: "categories"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "categories_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "category_usage"
+      referencedColumns: ["category_id"]
     }
                   ]
                 },"profiles": {
@@ -84,6 +90,12 @@ isOneToOne: false
       referencedRelation: "categories"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "transactions_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "category_usage"
+      referencedColumns: ["category_id"]
+    },{
       foreignKeyName: "transactions_parent_tx_id_fkey"
       columns: ["parent_tx_id"]
 isOneToOne: false
@@ -97,6 +109,14 @@ isOneToOne: false
             "account_balances": {
                   Row: {
                     "account_id": string,"balance_minor": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"category_usage": {
+                  Row: {
+                    "category_id": string,"last_account_id": string | null,"use_count": number | null
                   }
                   ComputedFields: never
                   Relationships: [
