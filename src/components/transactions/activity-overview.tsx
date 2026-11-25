@@ -1,19 +1,38 @@
 import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 
+import { LabelFilter } from "@/components/labels/label-filter";
 import { TransactionDayList } from "@/components/transactions/transaction-day-list";
 import { buttonVariants } from "@/components/ui/button";
 import { todayInTimeZone } from "@/lib/dates";
+import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { listTransactions } from "@/lib/db/transactions";
-import type { Messages } from "@/lib/i18n";
+import { format, type Messages } from "@/lib/i18n";
+import { sortByName } from "@/lib/labels/sort";
 
-/** The Activity tab: every transaction by day. Reads the session: render inside <Suspense>. */
-export async function ActivityOverview({ messages: m }: { messages: Messages["transactions"] }) {
-  const [{ transactions, hasMore }, prefs] = await Promise.all([
-    listTransactions(),
+/**
+ * The Activity tab: every transaction by day, optionally only those with one
+ * label (`?label=<id>`). Reads the session and search params: render inside
+ * <Suspense>.
+ */
+export async function ActivityOverview({
+  searchParams,
+  messages: m,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  messages: Messages["transactions"];
+}) {
+  const [{ label: labelParam }, labels, prefs] = await Promise.all([
+    searchParams,
+    listLabels(),
     getProfilePrefs(),
   ]);
+  // Only one of the user's own labels filters; anything else shows everything.
+  const activeLabel = labels.find((label) => label.id === labelParam) ?? null;
+  const { transactions, hasMore } = await listTransactions(
+    activeLabel ? { labelId: activeLabel.id } : {},
+  );
 
   const addButton = (
     <Link href="/activity/new" className={buttonVariants({ className: "h-11 w-full gap-2" })}>
@@ -22,7 +41,7 @@ export async function ActivityOverview({ messages: m }: { messages: Messages["tr
     </Link>
   );
 
-  if (transactions.length === 0) {
+  if (transactions.length === 0 && !activeLabel) {
     return (
       <div className="flex flex-col items-center gap-6 py-16 text-center">
         <p className="max-w-xs text-sm text-muted-foreground">{m.empty}</p>
@@ -34,15 +53,29 @@ export async function ActivityOverview({ messages: m }: { messages: Messages["tr
   return (
     <div className="flex flex-col gap-6 py-6">
       {addButton}
-      <TransactionDayList
-        transactions={transactions}
-        hasMore={hasMore}
-        today={todayInTimeZone(new Date(), prefs.timezone)}
-        locale={prefs.locale}
-        returnTo="/activity"
-        showAccount
-        messages={m}
-      />
+      {labels.length > 0 ? (
+        <LabelFilter
+          labels={sortByName(labels, prefs.locale)}
+          activeId={activeLabel?.id ?? null}
+          allLabel={m.filterAll}
+          ariaLabel={m.filterByLabel}
+        />
+      ) : null}
+      {transactions.length === 0 && activeLabel ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          {format(m.emptyLabel, { label: activeLabel.name })}
+        </p>
+      ) : (
+        <TransactionDayList
+          transactions={transactions}
+          hasMore={hasMore}
+          today={todayInTimeZone(new Date(), prefs.timezone)}
+          locale={prefs.locale}
+          returnTo={activeLabel ? `/activity?label=${activeLabel.id}` : "/activity"}
+          showAccount
+          messages={m}
+        />
+      )}
     </div>
   );
 }
