@@ -2,17 +2,22 @@
 
 import { useState, useTransition } from "react";
 
-import { deleteTransaction } from "@/app/(app)/activity/actions";
+import { deleteTransaction, deleteTransfer } from "@/app/(app)/activity/actions";
 import { Button } from "@/components/ui/button";
 import type { Messages } from "@/lib/i18n";
 
-/** Two-step delete: the first tap explains, the second deletes. */
+/**
+ * Two-step delete: the first tap explains, the second deletes. For a transfer
+ * (`transferGroupId`) it deletes both legs.
+ */
 export function DeleteTransactionButton({
   transactionId,
+  transferGroupId,
   returnTo,
   messages: m,
 }: {
   transactionId: string;
+  transferGroupId?: string;
   returnTo: string;
   messages: Messages["transactions"]["form"];
 }) {
@@ -28,7 +33,7 @@ export function DeleteTransactionButton({
         className="h-11 w-full"
         onClick={() => setConfirming(true)}
       >
-        {m.delete}
+        {transferGroupId ? m.deleteTransfer : m.delete}
       </Button>
     );
   }
@@ -37,10 +42,10 @@ export function DeleteTransactionButton({
     <div
       className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4"
       role="group"
-      aria-label={m.delete}
+      aria-label={transferGroupId ? m.deleteTransfer : m.delete}
     >
       <p role="alert" className="text-center text-sm">
-        {failed ? m.errors.generic : m.deleteWarning}
+        {failed ? m.errors.generic : transferGroupId ? m.deleteTransferWarning : m.deleteWarning}
       </p>
       <div className="grid grid-cols-2 gap-2">
         <Button
@@ -62,7 +67,9 @@ export function DeleteTransactionButton({
           disabled={isPending}
           onClick={() =>
             startTransition(async () => {
-              const result = await deleteTransaction(transactionId, returnTo);
+              const result = transferGroupId
+                ? await deleteTransfer(transferGroupId, returnTo)
+                : await deleteTransaction(transactionId, returnTo);
               if (!result.ok) setFailed(true);
             })
           }

@@ -6,7 +6,7 @@ import { PlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { getQuickAddData, undoTransaction } from "@/app/(app)/activity/actions";
+import { getQuickAddData, undoTransaction, undoTransfer } from "@/app/(app)/activity/actions";
 import { QuickAddSheet, type QuickAddSaved } from "@/components/quick-add/quick-add-sheet";
 import type { QuickAddData } from "@/lib/db/quick-add";
 import type { Messages } from "@/lib/i18n";
@@ -48,15 +48,18 @@ export function QuickAddDrawer({
   function saved(entry: QuickAddSaved) {
     setOpen(false);
     router.refresh(); // balances and lists on the current page
+    const titles = { expense: m.savedExpense, income: m.savedIncome, transfer: m.savedTransfer };
+    // A transfer's Undo removes both legs.
+    const undo = entry.kind === "transfer" ? undoTransfer : undoTransaction;
     const id = toasts.add({
-      title: entry.kind === "expense" ? m.savedExpense : m.savedIncome,
-      description: [entry.amountText, entry.categoryName].filter(Boolean).join(" · "),
+      title: titles[entry.kind],
+      description: [entry.amountText, entry.detail].filter(Boolean).join(" · "),
       timeout: UNDO_TIMEOUT_MS,
       actionProps: {
         children: m.undo,
         onClick: () => {
           toasts.close(id);
-          void undoTransaction(entry.id).then((result) => {
+          void undo(entry.id).then((result) => {
             router.refresh();
             toasts.add({ title: result.ok ? m.undone : m.undoFailed });
           });

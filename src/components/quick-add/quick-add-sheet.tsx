@@ -4,7 +4,8 @@ import { CalendarIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon } from "lucid
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
-import { quickAddTransaction } from "@/app/(app)/activity/actions";
+import { quickAddTransaction, quickAddTransfer } from "@/app/(app)/activity/actions";
+import { AccountChips } from "@/components/quick-add/account-chips";
 import { CategoryChips } from "@/components/quick-add/category-chips";
 import { NumberPad } from "@/components/quick-add/number-pad";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,18 +15,20 @@ import { categorySelectOptions } from "@/lib/categories/options";
 import type { QuickAddData } from "@/lib/db/quick-add";
 import { evaluateAmount, isCalcOperator, trimTrailingOperator } from "@/lib/finance/calc";
 import { formatMoney, type Minor } from "@/lib/finance/money";
-import { ENTRY_KINDS, signedAmount, type EntryKind } from "@/lib/finance/transactions";
-import type { Messages } from "@/lib/i18n";
+import { FORM_KINDS, signedAmount, type FormKind } from "@/lib/finance/transactions";
+import { format, type Messages } from "@/lib/i18n";
 import { applyPadKey, type PadKey } from "@/lib/transactions/pad";
-import { pickAccount, rankCategoryChips } from "@/lib/transactions/quick-add";
+import { pickAccount, rankCategoryChips, transferTargets } from "@/lib/transactions/quick-add";
 import { NOTE_MAX_LENGTH, type TransactionErrorKey } from "@/lib/transactions/schemas";
 
 export type QuickAddSaved = {
+  kind: FormKind;
+  /** What Undo deletes: the transaction id, or a transfer's group id. */
   id: string;
-  kind: EntryKind;
   /** Already formatted, e.g. "-$ 25.000". */
   amountText: string;
-  categoryName: string;
+  /** The category name, or "Nequi → BBVA" for a transfer. */
+  detail: string;
 };
 
 type Panel = "main" | "categories" | "accounts" | "options";
@@ -66,11 +69,13 @@ export function QuickAddSheet({
   messages: { quickAdd: Messages["quickAdd"]; errors: Messages["transactions"]["form"]["errors"] };
 }) {
   const m = messages.quickAdd;
-  const [kind, setKind] = useState<EntryKind>("expense");
+  const [kind, setKind] = useState<FormKind>("expense");
   const [expression, setExpression] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(null);
   /** Set only when the user picks an account; otherwise it follows the category. */
   const [chosenAccountId, setChosenAccountId] = useState<string | null>(null);
+  /** Transfer only: the account the money goes to. */
+  const [toAccountId, setToAccountId] = useState<string | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [panel, setPanel] = useState<Panel>("main");
@@ -90,6 +95,10 @@ export function QuickAddSheet({
       }))
     : null;
   const account = data?.accounts.find((option) => option.id === accountId) ?? null;
+  const isTransfer = kind === "transfer";
+  // "To" chips follow the "from" account: same currency, not itself.
+  const targets = data ? transferTargets(data.accounts, accountId) : [];
+  const toAccount = targets.find((option) => option.id === toAccountId) ?? null;
 
   // Amount: the expression's value, previewed even while an operator is pending.
   const ready = trimTrailingOperator(expression);
@@ -97,14 +106,15 @@ export function QuickAddSheet({
     account && ready !== "" ? evaluateAmount(ready, account.currency) : null;
   const amountText =
     account && magnitude !== null
-      ? formatMoney(signedAmount(kind, magnitude), account.currency, locale)
+      ? formatMoney(isTransfer ? magnitude : signedAmount(kind, magnitude), account.currency, locale)
       : null;
   const showsMath = [...expression].some(isCalcOperator);
 
   // Chips: top 8 by usage; a category picked from "Más" takes the last chip's place.
-  const ranked = data
-    ? rankCategoryChips(data.categories, new Map(Object.entries(data.usage)), kind, locale)
-    : [];
+  const ranked =
+    data && !isTransfer
+      ? rankCategoryChips(data.categories, new Map(Object.entries(data.usage)), kind, locale)
+      : [];
   const picked = data?.categories.find((category) => category.id === categoryId);
   const chips =
     picked && !ranked.some((category) => category.id === picked.id)
@@ -115,23 +125,52 @@ export function QuickAddSheet({
     : [];
 
   const canSave =
-    !isPending && magnitude !== null && categoryId !== null && account !== null && effectiveDate !== "";
+    !isPending &&
+    magnitude !== null &&
+    account !== null &&
+    effectiveDate !== "" &&
+    (isTransfer ? toAccount !== null : categoryId !== null);
 
   function press(key: PadKey) {
     setError(null);
     setExpression((current) => applyPadKey(current, key));
   }
 
-  function changeKind(next: EntryKind) {
+  function changeKind(next: FormKind) {
     // Categories are per kind, so a kind change clears the choice.
     setKind(next);
     setCategoryId(null);
+    setToAccountId(null);
     setError(null);
   }
 
   function save() {
-    if (!canSave || !account || categoryId === null || amountText === null) return;
+    if (!canSave || !account || amountText === null) return;
     setError(null);
+    if (isTransfer) {
+      if (!toAccount) return;
+      startTransition(async () => {
+        const result = await quickAddTransfer({
+          amount: ready,
+          fromAccountId: account.id,
+          toAccountId: toAccount.id,
+          date: effectiveDate,
+          note,
+        });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        onSaved({
+          kind,
+          id: result.data.groupId,
+          amountText,
+          detail: format(m.transferDetail, { from: account.name, to: toAccount.name }),
+        });
+      });
+      return;
+    }
+    if (categoryId === null) return;
     startTransition(async () => {
       const result = await quickAddTransaction({
         kind,
@@ -145,7 +184,7 @@ export function QuickAddSheet({
         setError(result.error);
         return;
       }
-      onSaved({ id: result.data.id, kind, amountText, categoryName: picked?.name ?? "" });
+      onSaved({ kind, id: result.data.id, amountText, detail: picked?.name ?? "" });
     });
   }
 
@@ -189,11 +228,11 @@ export function QuickAddSheet({
         }
       }}
     >
-      <fieldset className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+      <fieldset className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
         <legend className="sr-only">
-          {m.expense} / {m.income}
+          {m.expense} / {m.income} / {m.transfer}
         </legend>
-        {ENTRY_KINDS.map((option) => (
+        {FORM_KINDS.map((option) => (
           <label
             key={option}
             className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-medium text-muted-foreground transition-colors has-checked:bg-background has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2 has-focus-visible:ring-ring/50 motion-reduce:transition-none"
@@ -206,7 +245,7 @@ export function QuickAddSheet({
               onChange={() => changeKind(option)}
               className="sr-only"
             />
-            {option === "expense" ? m.expense : m.income}
+            {m[option]}
           </label>
         ))}
       </fieldset>
@@ -224,9 +263,9 @@ export function QuickAddSheet({
           className={`truncate font-heading text-4xl font-semibold tracking-tight tabular-nums ${
             expression !== "" && amountText === null && account
               ? "text-muted-foreground"
-              : kind === "expense"
-                ? ""
-                : "text-emerald-600 dark:text-emerald-400"
+              : kind === "income"
+                ? "text-emerald-600 dark:text-emerald-400"
+                : ""
           }`}
         >
           {amountText ?? (expression || (account ? formatMoney(0n as Minor, account.currency, locale) : "0"))}
@@ -277,6 +316,7 @@ export function QuickAddSheet({
                 className={LIST_ITEM}
                 onClick={() => {
                   setChosenAccountId(option.id);
+                  setError(null);
                   setPanel("main");
                 }}
               >
@@ -317,6 +357,17 @@ export function QuickAddSheet({
               </div>
             </div>
           </div>
+        ) : isTransfer ? (
+          <AccountChips
+            accounts={targets}
+            selectedId={toAccount?.id ?? null}
+            onSelect={(id) => {
+              setToAccountId(id);
+              setError(null);
+            }}
+            label={m.to}
+            emptyText={m.noTransferTargets}
+          />
         ) : (
           <CategoryChips
             chips={chips}
@@ -343,7 +394,10 @@ export function QuickAddSheet({
             style={{ backgroundColor: account?.color ?? "var(--muted-foreground)" }}
             aria-hidden
           />
-          <span className="min-w-0 flex-1 truncate text-left">{account?.name ?? "…"}</span>
+          <span className="min-w-0 flex-1 truncate text-left">
+            {isTransfer ? <span className="text-muted-foreground">{m.from} </span> : null}
+            {account?.name ?? "…"}
+          </span>
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
         <button
