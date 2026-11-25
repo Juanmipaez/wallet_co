@@ -18,7 +18,7 @@ export type QuickAddData = {
   usage: Record<string, number>;
   /** Category id → the account it was last used with. */
   lastByCategory: Record<string, string>;
-  /** The account of the most recently entered transaction. */
+  /** The account of the most recently entered transaction (a transfer's "from"). */
   lastOverall: string | null;
 };
 
@@ -34,6 +34,8 @@ export async function loadQuickAddData(): Promise<QuickAddData> {
       .from("transactions")
       .select("account_id")
       .eq("source", "user")
+      // Both legs of a transfer share created_at: count the account it came from.
+      .or("kind.neq.transfer,amount_minor.lt.0")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
