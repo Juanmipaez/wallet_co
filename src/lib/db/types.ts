@@ -45,6 +45,20 @@ isOneToOne: false
       referencedColumns: ["category_id"]
     }
                   ]
+                },"labels": {
+                  Row: {
+                    "color": string | null,"created_at": string,"id": string,"name": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "color"?: string | null,"created_at"?: string,"id"?: string,"name": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "color"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"profiles": {
                   Row: {
                     "base_currency": string,"created_at": string,"display_name": string | null,"invite_code_used": string | null,"locale": string,"timezone": string,"updated_at": string,"user_id": string
@@ -58,6 +72,32 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"transaction_labels": {
+                  Row: {
+                    "created_at": string,"label_id": string,"transaction_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"label_id": string,"transaction_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"label_id"?: string,"transaction_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "transaction_labels_label_id_fkey"
+      columns: ["label_id"]
+isOneToOne: false
+      referencedRelation: "labels"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transaction_labels_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"transactions": {
                   Row: {
@@ -147,6 +187,9 @@ isOneToOne: false
                            },
 "seed_default_categories":
 { Args: { "p_user_id": string }; Returns: undefined
+                           },
+"set_transaction_labels":
+{ Args: { "names": (string)[],"transaction_id": string }; Returns: boolean
                            },
 "transfer_counterpart":
 { Args: { "": Database["public"]['Tables']["transactions"]['Row'] }; Returns: { error: true } & "the function public.transfer_counterpart with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
