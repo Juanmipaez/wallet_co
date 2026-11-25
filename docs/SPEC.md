@@ -109,6 +109,9 @@ categories          (name, kind ('income'|'expense'), parent_id null, icon, colo
 -- fallback category (e.g. for transactions whose category is deleted).
 
 labels              (name, color)  unique (user_id, lower(name))
+-- Name stored trimmed, 1–30 characters. color null = not chosen yet (labels
+--   created inline from a transaction); the app shows a neutral dot.
+-- Deleting a label removes it from its transactions; they stay.
 
 transactions        (account_id, date date,               -- local date in user timezone
                      amount_minor bigint, kind tx_kind,
@@ -149,6 +152,17 @@ category_usage      VIEW (category_id, use_count int, last_account_id)  -- secur
                      -- last_account_id: account of the latest transaction (date, created_at)
 
 transaction_labels  (transaction_id, label_id)  pk(transaction_id, label_id)
+                     -- plus user_id (RLS) and created_at; no id/updated_at:
+                     -- a link is only added or removed, never changed.
+-- Labels (#22): expense and income only; transfers and engine rows can't be
+--   labelled (a guard trigger checks that, and that the transaction and the
+--   label are the user's). At most 10 per transaction.
+-- set_transaction_labels(tx, names[]) makes `names` the transaction's labels in
+--   one DB transaction, matching names ignoring case and creating the missing
+--   ones (that's "new label" from the form). The app calls it right after
+--   saving the transaction: two requests, since lost labels never change a
+--   balance. If it fails on create the app deletes the new row so the user
+--   retries; on edit the form stays open and saving again is safe.
 
 card_purchases      (transaction_id pk, installments int,           -- 1..48
                      rate_ea_at_purchase numeric(12,8),
@@ -279,7 +293,7 @@ Target: amount + category + save = **3 taps** for the common case.
 - Pad: `7 8 9 ÷ / 4 5 6 × / 1 2 3 − / , 0 ⌫ + / 000 k m ✓`. Holding ⌫ clears. `×`/`÷` bind tighter than `+`/`−`; the math is exact (decimal.js) and rounds half-up to the currency's minor unit once, at the end (`src/lib/finance/calc.ts`). A result ≤ 0, a division by zero or a half-typed expression can't be saved. The full transaction form accepts the same expressions.
 - Chips: "usage" = transactions in the last 90 days (`category_usage` view). Ties and unused categories go alphabetically, system categories last. A category picked from "more" takes the last chip's place.
 - Account: last used with the chosen category → last used at all → first active account; a manual pick wins.
-- Labels join with #22; installments with M2. The expander holds date and note for now.
+- Labels joined with #22 (below); installments come with M2.
 - Undo toast stays 5 s; Undo deletes the transaction. The sheet and toast don't slide with `prefers-reduced-motion`.
 - The sheet loads its data when opened (never in the layout), so it never slows a page down.
 
@@ -289,6 +303,12 @@ Target: amount + category + save = **3 taps** for the common case.
 - Transfer + amount + "to" chip + save = 4 taps (one more than an expense, for the toggle).
 - "Last used account" counts a transfer's "from" account, not the one it went to.
 - Undo deletes both legs. Activity shows both legs ("Nequi → BBVA", amount in a neutral colour); tapping either opens the whole transfer. An existing transfer can't switch to expense/income (delete and record again).
+
+**As built (#22, labels):**
+- The expander (calendar button, "Fecha, nota y etiquetas") holds date, note and labels; the button is outlined when any of them is set. Labels don't add a tap to the common flow.
+- Label picker (quick-add and the full form, not for transfers): tap a label to toggle it, or type a name and "Agregar". Typing an existing name (any case) picks that label; a new name becomes a label when the transaction is saved. Undo removes the transaction, not labels it created.
+- Activity: labels show as small pills after the note and account. A chip row above the list (only when the user has labels) filters by one label: `/activity?label=<id>`, "Todos" clears it. Editing from a filtered list returns to it.
+- Settings › Etiquetas: labels sorted by name with their use count; rename, recolor (category swatches) and delete (warns how many transactions lose it).
 
 ### 8.2 Look & feel
 

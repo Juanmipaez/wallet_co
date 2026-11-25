@@ -4,11 +4,13 @@ import { TransactionForm } from "@/components/transactions/transaction-form";
 import { categorySelectOptions } from "@/lib/categories/options";
 import { listAccounts } from "@/lib/db/accounts";
 import { listCategories } from "@/lib/db/categories";
+import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { getTransaction } from "@/lib/db/transactions";
 import { formatAmountInput } from "@/lib/finance/money";
 import { entryFromAmount } from "@/lib/finance/transactions";
 import type { Messages } from "@/lib/i18n";
+import { sortByName } from "@/lib/labels/sort";
 import { safeReturnPath } from "@/lib/transactions/schemas";
 
 /**
@@ -20,17 +22,20 @@ export async function EditTransactionLoader({
   params,
   searchParams,
   messages: m,
+  labelMessages,
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   messages: Messages["transactions"];
+  labelMessages: Messages["labels"]["picker"];
 }) {
   const [{ id }, { from }] = await Promise.all([params, searchParams]);
   const returnTo = safeReturnPath(from);
-  const [tx, accounts, categories, prefs] = await Promise.all([
+  const [tx, accounts, categories, labels, prefs] = await Promise.all([
     getTransaction(id),
     listAccounts(),
     listCategories(),
+    listLabels(),
     getProfilePrefs(),
   ]);
 
@@ -83,12 +88,14 @@ export async function EditTransactionLoader({
       {header}
       <TransactionForm
         messages={m.form}
+        labelMessages={labelMessages}
         locale={prefs.locale}
         transactionId={tx.transfer ? undefined : tx.id}
         transferGroupId={tx.transfer?.groupId}
         returnTo={returnTo}
         accounts={accountOptions}
         categories={categorySelectOptions(categories, prefs.locale, tx.category?.id ?? null)}
+        labels={sortByName(labels, prefs.locale)}
         defaults={{
           kind: tx.transfer ? "transfer" : kind,
           amount: formatAmountInput(magnitude, tx.account.currency),
@@ -97,6 +104,7 @@ export async function EditTransactionLoader({
           toAccountId,
           date: tx.date,
           note: tx.note ?? "",
+          labels: sortByName(tx.labels, prefs.locale).map((label) => label.name),
         }}
       />
       <div className="border-t border-border pt-6">

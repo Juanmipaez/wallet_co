@@ -2,12 +2,14 @@ import { ArrowLeftRightIcon } from "lucide-react";
 import Link from "next/link";
 
 import { CategoryIcon } from "@/components/categories/category-icon";
+import { LabelChip } from "@/components/labels/label-chip";
 import type { Transaction } from "@/lib/db/transactions";
 import { formatMoney } from "@/lib/finance/money";
 import { format } from "@/lib/i18n";
+import { sortByName } from "@/lib/labels/sort";
 
 /**
- * One transaction: category icon, category (or note) and account, signed amount.
+ * One transaction: category icon, category, note, account and labels, signed amount.
  * A transfer leg shows "Nequi → BBVA" in a neutral colour: it's neither spending
  * nor income. Opens the edit form; `returnTo` brings the user back.
  */
@@ -37,6 +39,7 @@ export function TransactionRow({
     : (tx.category?.name ?? uncategorized);
   const subtitle = [tx.note, showAccount ? tx.account.name : null].filter(Boolean).join(" · ");
   const negative = tx.amount < 0n;
+  const labels = sortByName(tx.labels, locale);
 
   return (
     <li>
@@ -56,8 +59,15 @@ export function TransactionRow({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{title}</span>
-          {subtitle ? (
-            <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
+          {subtitle || labels.length > 0 ? (
+            <span className="flex min-w-0 items-center gap-1 overflow-hidden">
+              {subtitle ? (
+                <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
+              ) : null}
+              {labels.map((label) => (
+                <LabelChip key={label.id} label={label} />
+              ))}
+            </span>
           ) : null}
         </span>
         <span

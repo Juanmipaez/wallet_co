@@ -22,7 +22,11 @@ const UNDO_TIMEOUT_MS = 5000;
 export function QuickAddDrawer({
   messages,
 }: {
-  messages: { quickAdd: Messages["quickAdd"]; errors: Messages["transactions"]["form"]["errors"] };
+  messages: {
+    quickAdd: Messages["quickAdd"];
+    errors: Messages["transactions"]["form"]["errors"];
+    labels: Messages["labels"]["picker"];
+  };
 }) {
   const m = messages.quickAdd;
   const router = useRouter();

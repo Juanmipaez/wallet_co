@@ -32,7 +32,28 @@ describe("parseTransactionForm", () => {
         categoryId: CATEGORY_ID,
         date: "2026-11-21",
         note: "Mercado del mes",
+        labels: [],
       },
+    });
+  });
+
+  it("cleans up label names: trimmed, no blanks, no repeats ignoring case", () => {
+    const result = parseTransactionForm(
+      { ...valid, labels: [" Viaje ", "", "viaje", "Regalo"] },
+      "COP",
+    );
+    expect(result.ok && result.data.labels).toEqual(["Viaje", "Regalo"]);
+  });
+
+  it("rejects a label that is too long or too many labels", () => {
+    expect(parseTransactionForm({ ...valid, labels: ["x".repeat(31)] }, "COP")).toEqual({
+      ok: false,
+      error: "labelTooLong",
+    });
+    const eleven = Array.from({ length: 11 }, (_, i) => `label ${i}`);
+    expect(parseTransactionForm({ ...valid, labels: eleven }, "COP")).toEqual({
+      ok: false,
+      error: "tooManyLabels",
     });
   });
 
@@ -228,7 +249,19 @@ describe("safeReturnPath", () => {
     expect(safeReturnPath(`/accounts/${ACCOUNT_ID}`)).toBe(`/accounts/${ACCOUNT_ID}`);
   });
 
-  it.each(["https://evil.example", "//evil.example", "/accounts/x", "/settings", undefined])(
+  it("allows Activity filtered by a label", () => {
+    expect(safeReturnPath(`/activity?label=${ACCOUNT_ID}`)).toBe(`/activity?label=${ACCOUNT_ID}`);
+  });
+
+  it.each([
+    "https://evil.example",
+    "//evil.example",
+    "/accounts/x",
+    "/settings",
+    "/activity?label=x",
+    "/activity?next=//evil.example",
+    undefined,
+  ])(
     "falls back to /activity for %j",
     (value) => {
       expect(safeReturnPath(value)).toBe("/activity");

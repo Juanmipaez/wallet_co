@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { toMinor, type Minor } from "@/lib/finance/money";
+import type { Label } from "@/lib/db/labels";
 import { createClient } from "@/lib/db/server";
 import type { Database } from "@/lib/db/types";
 
@@ -21,6 +22,8 @@ export type Transaction = {
   category: { id: string; name: string; icon: string | null; color: string | null } | null;
   /** Set for transfer legs: the group and the other leg's account (SPEC §5.2). */
   transfer: { groupId: string; counterpart: { accountId: string; name: string } | null } | null;
+  /** Unsorted: use sortByName. Always empty for transfers (#22). */
+  labels: Label[];
 };
 
 /** How many rows the Activity tab and account page show (paging comes later). */
@@ -30,8 +33,12 @@ const COLUMNS = `
   id, account_id, date, amount_minor, kind, note, source, created_at, transfer_group_id,
   account:accounts!inner (name, currency, color),
   category:categories (id, name, icon, color),
-  counterpart:transfer_counterpart (account_id, account:accounts (name))
+  counterpart:transfer_counterpart (account_id, account:accounts (name)),
+  labels (id, name, color)
 `;
+
+/** Added to COLUMNS to keep only the rows with one label; the embed itself isn't read. */
+const LABEL_FILTER = "label_filter:transaction_labels!inner (label_id)";
 
 type TransactionRow = {
   id: string;
@@ -46,6 +53,7 @@ type TransactionRow = {
   category: { id: string; name: string; icon: string | null; color: string | null } | null;
   transfer_group_id: string | null;
   counterpart: { account_id: string; account: { name: string } | null } | null;
+  labels: Label[];
 };
 
 function toTransaction(row: TransactionRow): Transaction {
@@ -68,24 +76,27 @@ function toTransaction(row: TransactionRow): Transaction {
             : null,
         }
       : null,
+    labels: row.labels,
   };
 }
 
 /**
- * The user's latest transactions (RLS), newest first; optionally one account's.
- * `hasMore` is true when there are older rows beyond the limit.
+ * The user's latest transactions (RLS), newest first; optionally only one
+ * account's, or only those with one label. `hasMore` is true when there are
+ * older rows beyond the limit.
  */
 export async function listTransactions(
-  options: { accountId?: string } = {},
+  options: { accountId?: string; labelId?: string } = {},
 ): Promise<{ transactions: Transaction[]; hasMore: boolean }> {
   const supabase = await createClient();
   let query = supabase
     .from("transactions")
-    .select(COLUMNS)
+    .select(options.labelId ? `${COLUMNS}, ${LABEL_FILTER}` : COLUMNS)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(TRANSACTIONS_LIMIT + 1);
   if (options.accountId) query = query.eq("account_id", options.accountId);
+  if (options.labelId) query = query.eq("label_filter.label_id", options.labelId);
   const { data, error } = await query.overrideTypes<TransactionRow[], { merge: false }>();
   if (error) throw error;
   return {

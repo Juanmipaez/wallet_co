@@ -34,7 +34,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       {/* Client-only; loads its data when opened, so it never blocks a page. */}
       <QuickAdd
-        messages={{ quickAdd: messages.quickAdd, errors: messages.transactions.form.errors }}
+        messages={{
+          quickAdd: messages.quickAdd,
+          errors: messages.transactions.form.errors,
+          labels: messages.labels.picker,
+        }}
       />
     </div>
   );

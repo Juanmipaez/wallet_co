@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { quickAddTransaction, quickAddTransfer } from "@/app/(app)/activity/actions";
+import { LabelPicker } from "@/components/labels/label-picker";
 import { AccountChips } from "@/components/quick-add/account-chips";
 import { CategoryChips } from "@/components/quick-add/category-chips";
 import { NumberPad } from "@/components/quick-add/number-pad";
@@ -66,7 +67,11 @@ export function QuickAddSheet({
   status: "loading" | "error" | "ready";
   onRetry: () => void;
   onSaved: (saved: QuickAddSaved) => void;
-  messages: { quickAdd: Messages["quickAdd"]; errors: Messages["transactions"]["form"]["errors"] };
+  messages: {
+    quickAdd: Messages["quickAdd"];
+    errors: Messages["transactions"]["form"]["errors"];
+    labels: Messages["labels"]["picker"];
+  };
 }) {
   const m = messages.quickAdd;
   const [kind, setKind] = useState<FormKind>("expense");
@@ -78,6 +83,8 @@ export function QuickAddSheet({
   const [toAccountId, setToAccountId] = useState<string | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  /** Expense/income only (#22): label names, existing or new. */
+  const [labels, setLabels] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel>("main");
   const [error, setError] = useState<TransactionErrorKey | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -179,6 +186,7 @@ export function QuickAddSheet({
         categoryId,
         date: effectiveDate,
         note,
+        labels,
       });
       if (!result.ok) {
         setError(result.error);
@@ -356,6 +364,18 @@ export function QuickAddSheet({
                 />
               </div>
             </div>
+            {isTransfer ? null : (
+              <LabelPicker
+                id="quick-add-labels"
+                labels={data?.labels ?? []}
+                value={labels}
+                onChange={(names) => {
+                  setLabels(names);
+                  setError(null);
+                }}
+                messages={messages.labels}
+              />
+            )}
           </div>
         ) : isTransfer ? (
           <AccountChips
@@ -406,7 +426,9 @@ export function QuickAddSheet({
           aria-label={m.options}
           onClick={() => setPanel(panel === "options" ? "main" : "options")}
           className={`flex min-h-11 shrink-0 items-center gap-1 rounded-xl border px-3 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50 ${
-            effectiveDate !== today || note !== "" ? "border-foreground" : "border-border"
+            effectiveDate !== today || note !== "" || (!isTransfer && labels.length > 0)
+              ? "border-foreground"
+              : "border-border"
           }`}
         >
           <CalendarIcon className="size-4" aria-hidden />

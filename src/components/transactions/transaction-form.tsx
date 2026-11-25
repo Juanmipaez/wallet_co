@@ -8,10 +8,12 @@ import {
   updateTransaction,
   updateTransfer,
 } from "@/app/(app)/activity/actions";
+import { LabelPicker } from "@/components/labels/label-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CategorySelectOption } from "@/lib/categories/options";
+import type { Label as LabelOption } from "@/lib/db/labels";
 import { formatMoney, parseAmount } from "@/lib/finance/money";
 import {
   ENTRY_KINDS,
@@ -35,6 +37,8 @@ export type TransactionFormDefaults = {
   toAccountId: string;
   date: string;
   note: string;
+  /** Expense/income only: label names, existing or new (#22). */
+  labels: string[];
 };
 
 export type AccountOption = {
@@ -55,15 +59,18 @@ const SELECT =
 
 export function TransactionForm({
   messages: m,
+  labelMessages,
   transactionId,
   transferGroupId,
   defaults,
   accounts,
   categories,
+  labels,
   returnTo,
   locale,
 }: {
   messages: Messages["transactions"]["form"];
+  labelMessages: Messages["labels"]["picker"];
   /** Set when editing an expense or income; omitted when creating. */
   transactionId?: string;
   /** Set when editing a transfer: both legs are saved together. */
@@ -71,6 +78,8 @@ export function TransactionForm({
   defaults: TransactionFormDefaults;
   accounts: AccountOption[];
   categories: CategorySelectOption[];
+  /** The user's labels, sorted. */
+  labels: LabelOption[];
   /** Where to go after saving: /activity or /accounts/<id>. */
   returnTo: string;
   locale: string;
@@ -110,7 +119,7 @@ export function TransactionForm({
     setError(null);
     startTransition(async () => {
       // On success the action redirects; a result only comes back on error.
-      const { kind, amount, accountId, categoryId, toAccountId, date, note } = values;
+      const { kind, amount, accountId, categoryId, toAccountId, date, note, labels } = values;
       let result;
       if (kind === "transfer") {
         const transfer = { amount, fromAccountId: accountId, toAccountId, date, note };
@@ -118,7 +127,7 @@ export function TransactionForm({
           ? await updateTransfer(transferGroupId, transfer, returnTo)
           : await createTransfer(transfer, returnTo);
       } else {
-        const entry = { kind, amount, accountId, categoryId, date, note };
+        const entry = { kind, amount, accountId, categoryId, date, note, labels };
         result = transactionId
           ? await updateTransaction(transactionId, entry, returnTo)
           : await createTransaction(entry, returnTo);
@@ -293,6 +302,17 @@ export function TransactionForm({
           aria-invalid={error === "noteTooLong"}
         />
       </div>
+
+      {/* A transfer is neither spending nor income: no labels (#22). */}
+      {isTransfer ? null : (
+        <LabelPicker
+          id="tx-labels"
+          labels={labels}
+          value={values.labels}
+          onChange={(names) => set("labels", names)}
+          messages={labelMessages}
+        />
+      )}
 
       {errorText ? (
         <p role="alert" className="text-center text-sm text-destructive">

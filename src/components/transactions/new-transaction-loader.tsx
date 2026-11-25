@@ -7,8 +7,10 @@ import { categorySelectOptions } from "@/lib/categories/options";
 import { todayInTimeZone } from "@/lib/dates";
 import { listAccounts } from "@/lib/db/accounts";
 import { listCategories } from "@/lib/db/categories";
+import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import type { Messages } from "@/lib/i18n";
+import { sortByName } from "@/lib/labels/sort";
 import { safeReturnPath } from "@/lib/transactions/schemas";
 
 /**
@@ -19,14 +21,17 @@ import { safeReturnPath } from "@/lib/transactions/schemas";
 export async function NewTransactionLoader({
   searchParams,
   messages: m,
+  labelMessages,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   messages: Messages["transactions"];
+  labelMessages: Messages["labels"]["picker"];
 }) {
   const { account: accountParam } = await searchParams;
-  const [accounts, categories, prefs] = await Promise.all([
+  const [accounts, categories, labels, prefs] = await Promise.all([
     listAccounts(),
     listCategories(),
+    listLabels(),
     getProfilePrefs(),
   ]);
   const active = accounts.filter((account) => !account.archived);
@@ -60,6 +65,7 @@ export async function NewTransactionLoader({
       {header}
       <TransactionForm
         messages={m.form}
+        labelMessages={labelMessages}
         locale={prefs.locale}
         returnTo={returnTo}
         accounts={active.map(({ id, name, currency, openingDate }) => ({
@@ -69,6 +75,7 @@ export async function NewTransactionLoader({
           openingDate,
         }))}
         categories={categorySelectOptions(categories, prefs.locale)}
+        labels={sortByName(labels, prefs.locale)}
         defaults={{
           kind: "expense",
           amount: "",
@@ -77,6 +84,7 @@ export async function NewTransactionLoader({
           toAccountId: "",
           date: todayInTimeZone(new Date(), prefs.timezone),
           note: "",
+          labels: [],
         }}
       />
     </div>

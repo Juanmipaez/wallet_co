@@ -54,6 +54,19 @@ function toRow(data: TransactionFormData) {
   };
 }
 
+/**
+ * Makes `names` the transaction's labels, creating any that don't exist yet
+ * (#22). A second request after the row is saved: losing labels never changes
+ * a balance, so this isn't worth a function that writes both (see ADR 0007).
+ */
+async function saveLabels(supabase: Client, transactionId: string, names: string[]) {
+  const { data: found, error } = await supabase.rpc("set_transaction_labels", {
+    transaction_id: transactionId,
+    names,
+  });
+  return !error && found;
+}
+
 /** Validates and inserts one transaction; shared by the full form and quick-add. */
 async function insertTransaction(
   supabase: Client,
@@ -69,6 +82,12 @@ async function insertTransaction(
     .select("id")
     .single();
   if (error) return { ok: false, error: transactionErrorFromDb(error.code) };
+
+  if (parsed.data.labels.length > 0 && !(await saveLabels(supabase, data.id, parsed.data.labels))) {
+    // Without its labels the user would have to find and fix it: undo instead, so they retry.
+    await supabase.from("transactions").delete().eq("id", data.id);
+    return { ok: false, error: "generic" };
+  }
   return { ok: true, data };
 }
 
@@ -131,6 +150,8 @@ export async function updateTransaction(
     .select("id");
   if (error) return { ok: false, error: transactionErrorFromDb(error.code) };
   if (data.length === 0) return { ok: false, error: "notFound" };
+  // The row is saved; on failure the form stays open and saving again is safe.
+  if (!(await saveLabels(supabase, id, parsed.data.labels))) return { ok: false, error: "generic" };
 
   redirect(safeReturnPath(returnTo));
 }
