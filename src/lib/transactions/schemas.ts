@@ -5,6 +5,7 @@ import { evaluateAmount } from "@/lib/finance/calc";
 import type { Minor } from "@/lib/finance/money";
 import { ENTRY_KINDS, signedAmount, type EntryKind } from "@/lib/finance/transactions";
 import type { Messages } from "@/lib/i18n";
+import { normalizeLabelNames } from "@/lib/labels/schemas";
 
 export const NOTE_MAX_LENGTH = 200;
 
@@ -18,6 +19,8 @@ const transactionFormSchema = z.object({
   categoryId: z.union([z.literal(""), z.uuid()]),
   date: z.string(),
   note: z.string().trim().max(NOTE_MAX_LENGTH),
+  /** Label names, existing or new (#22). Omitted = none. */
+  labels: z.array(z.string()).max(50).default([]),
 });
 
 export type TransactionFormInput = z.input<typeof transactionFormSchema>;
@@ -30,6 +33,8 @@ export type TransactionFormData = {
   categoryId: string;
   date: string;
   note: string | null;
+  /** Trimmed, without repeats ignoring case; set with set_transaction_labels. */
+  labels: string[];
 };
 
 /** The account id from raw form input, so the action can look up its currency first. */
@@ -53,6 +58,7 @@ export function parseTransactionForm(
     if (field === "note") return { ok: false, error: "noteTooLong" };
     if (field === "accountId") return { ok: false, error: "accountNotFound" };
     if (field === "categoryId") return { ok: false, error: "missingCategory" };
+    if (field === "labels") return { ok: false, error: "tooManyLabels" };
     return { ok: false, error: "generic" };
   }
   const { kind, amount, accountId, categoryId, date, note } = parsed.data;
@@ -62,6 +68,8 @@ export function parseTransactionForm(
   if (magnitude === null) return { ok: false, error: "invalidAmount" };
   if (categoryId === "") return { ok: false, error: "missingCategory" };
   if (!isIsoDate(date)) return { ok: false, error: "invalidDate" };
+  const labels = normalizeLabelNames(parsed.data.labels);
+  if (!labels.ok) return labels;
 
   return {
     ok: true,
@@ -72,6 +80,7 @@ export function parseTransactionForm(
       categoryId,
       date,
       note: note === "" ? null : note,
+      labels: labels.names,
     },
   };
 }
@@ -143,9 +152,13 @@ export function transactionErrorFromDb(code: string | undefined): TransactionErr
   return "generic";
 }
 
-const RETURN_PATH = /^\/(activity|accounts\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const RETURN_PATH = new RegExp(`^/(activity(\\?label=${UUID})?|accounts/${UUID})$`);
 
-/** Where to go after saving: the Activity tab or an account's page. Anything else → Activity. */
+/**
+ * Where to go after saving: the Activity tab (filtered by a label or not) or an
+ * account's page. Anything else → Activity.
+ */
 export function safeReturnPath(value: unknown): string {
   return typeof value === "string" && RETURN_PATH.test(value) ? value : "/activity";
 }
