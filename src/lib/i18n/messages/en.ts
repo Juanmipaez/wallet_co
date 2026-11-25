@@ -72,7 +72,9 @@ export const en = {
   },
   accounts: {
     total: "Total",
-    totalExcludes: "Doesn't include accounts in {currencies} (coming with exchange rates).",
+    totalConverted: "Includes {currencies} at the {date} rate.",
+    totalStale: "The {currencies} rate is from {date}: no newer one yet.",
+    totalExcludes: "Doesn't include accounts in {currencies}: no exchange rate yet.",
     add: "Add account",
     empty: "No accounts yet. Add your first one: your wallet, savings account or card.",
     archivedSection: "Archived",
