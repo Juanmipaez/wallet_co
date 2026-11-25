@@ -19,15 +19,18 @@ export type Transaction = {
   createdAt: string;
   account: { name: string; currency: string; color: string | null };
   category: { id: string; name: string; icon: string | null; color: string | null } | null;
+  /** Set for transfer legs: the group and the other leg's account (SPEC §5.2). */
+  transfer: { groupId: string; counterpart: { accountId: string; name: string } | null } | null;
 };
 
 /** How many rows the Activity tab and account page show (paging comes later). */
 export const TRANSACTIONS_LIMIT = 200;
 
 const COLUMNS = `
-  id, account_id, date, amount_minor, kind, note, source, created_at,
+  id, account_id, date, amount_minor, kind, note, source, created_at, transfer_group_id,
   account:accounts!inner (name, currency, color),
-  category:categories (id, name, icon, color)
+  category:categories (id, name, icon, color),
+  counterpart:transfer_counterpart (account_id, account:accounts (name))
 `;
 
 type TransactionRow = {
@@ -41,6 +44,8 @@ type TransactionRow = {
   created_at: string;
   account: { name: string; currency: string; color: string | null };
   category: { id: string; name: string; icon: string | null; color: string | null } | null;
+  transfer_group_id: string | null;
+  counterpart: { account_id: string; account: { name: string } | null } | null;
 };
 
 function toTransaction(row: TransactionRow): Transaction {
@@ -55,6 +60,14 @@ function toTransaction(row: TransactionRow): Transaction {
     createdAt: row.created_at,
     account: row.account,
     category: row.category,
+    transfer: row.transfer_group_id
+      ? {
+          groupId: row.transfer_group_id,
+          counterpart: row.counterpart
+            ? { accountId: row.counterpart.account_id, name: row.counterpart.account?.name ?? "" }
+            : null,
+        }
+      : null,
   };
 }
 

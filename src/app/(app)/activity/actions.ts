@@ -9,12 +9,16 @@ import { loadQuickAddData, type QuickAddData } from "@/lib/db/quick-add";
 import { createClient } from "@/lib/db/server";
 import {
   parseTransactionForm,
+  parseTransferForm,
   safeReturnPath,
   transactionAccountId,
   transactionErrorFromDb,
+  transferAccountIds,
   type TransactionErrorKey,
   type TransactionFormData,
   type TransactionFormInput,
+  type TransferFormData,
+  type TransferFormInput,
 } from "@/lib/transactions/schemas";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -136,6 +140,118 @@ export async function deleteTransaction(
   returnTo: string,
 ): Promise<ActionResult<never, TransactionErrorKey>> {
   const result = await undoTransaction(id);
+  if (!result.ok) return result;
+
+  redirect(safeReturnPath(returnTo));
+}
+
+// ---------------------------------------------------------------------------
+// Transfers (#21). Both legs are written together by the create_transfer /
+// update_transfer database functions and deleted together by group id, so a
+// transfer is never half-saved (SPEC §5.2, ADR 0007).
+// ---------------------------------------------------------------------------
+
+/** Validates the transfer form against both accounts' currencies (RLS: only the user's). */
+async function parseForTransfer(
+  supabase: Client,
+  input: TransferFormInput,
+): Promise<{ ok: true; data: TransferFormData } | { ok: false; error: TransactionErrorKey }> {
+  const ids = transferAccountIds(input);
+  // Without both ids the parser reports which one is missing.
+  if (!ids) return parseTransferForm(input, { from: "", to: "" });
+  const { data: accounts, error } = await supabase
+    .from("accounts")
+    .select("id, currency")
+    .in("id", [ids.fromAccountId, ids.toAccountId]);
+  if (error) return { ok: false, error: "generic" };
+  const from = accounts.find((account) => account.id === ids.fromAccountId);
+  const to = accounts.find((account) => account.id === ids.toAccountId);
+  if (!from) return { ok: false, error: "accountNotFound" };
+  if (!to) return { ok: false, error: "missingToAccount" };
+  return parseTransferForm(input, { from: from.currency, to: to.currency });
+}
+
+function toTransferArgs(data: TransferFormData) {
+  return {
+    from_account_id: data.fromAccountId,
+    to_account_id: data.toAccountId,
+    amount_minor: dbBigint(data.amount),
+    date: data.date,
+    // Omitted = null (the functions' default), which also clears a note on edit.
+    note: data.note ?? undefined,
+  };
+}
+
+/** Validates and saves both legs; shared by the full form and quick-add. */
+async function insertTransfer(
+  supabase: Client,
+  input: TransferFormInput,
+): Promise<ActionResult<{ groupId: string }, TransactionErrorKey>> {
+  const parsed = await parseForTransfer(supabase, input);
+  if (!parsed.ok) return parsed;
+  const { data, error } = await supabase.rpc("create_transfer", toTransferArgs(parsed.data));
+  if (error) return { ok: false, error: "generic" };
+  return { ok: true, data: { groupId: data } };
+}
+
+export async function createTransfer(
+  input: TransferFormInput,
+  returnTo: string,
+): Promise<ActionResult<never, TransactionErrorKey>> {
+  const result = await insertTransfer(await createClient(), input);
+  if (!result.ok) return result;
+
+  redirect(safeReturnPath(returnTo));
+}
+
+/** Quick-add save for a transfer. No redirect: Undo needs the group id. */
+export async function quickAddTransfer(
+  input: TransferFormInput,
+): Promise<ActionResult<{ groupId: string }, TransactionErrorKey>> {
+  return insertTransfer(await createClient(), input);
+}
+
+export async function updateTransfer(
+  groupId: string,
+  input: TransferFormInput,
+  returnTo: string,
+): Promise<ActionResult<never, TransactionErrorKey>> {
+  if (!z.uuid().safeParse(groupId).success) return { ok: false, error: "notFound" };
+  const supabase = await createClient();
+  const parsed = await parseForTransfer(supabase, input);
+  if (!parsed.ok) return parsed;
+
+  const { data: found, error } = await supabase.rpc("update_transfer", {
+    transfer_group_id: groupId,
+    ...toTransferArgs(parsed.data),
+  });
+  if (error) return { ok: false, error: "generic" };
+  if (!found) return { ok: false, error: "notFound" };
+
+  redirect(safeReturnPath(returnTo));
+}
+
+/** Deletes both legs in one statement. Also quick-add's Undo for a transfer. */
+export async function undoTransfer(
+  groupId: string,
+): Promise<ActionResult<null, TransactionErrorKey>> {
+  if (!z.uuid().safeParse(groupId).success) return { ok: false, error: "notFound" };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transactions")
+    .delete()
+    .eq("transfer_group_id", groupId)
+    .select("id");
+  if (error) return { ok: false, error: "generic" };
+  if (data.length === 0) return { ok: false, error: "notFound" };
+  return { ok: true, data: null };
+}
+
+export async function deleteTransfer(
+  groupId: string,
+  returnTo: string,
+): Promise<ActionResult<never, TransactionErrorKey>> {
+  const result = await undoTransfer(groupId);
   if (!result.ok) return result;
 
   redirect(safeReturnPath(returnTo));

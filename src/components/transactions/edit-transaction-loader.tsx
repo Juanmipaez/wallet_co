@@ -37,7 +37,9 @@ export async function EditTransactionLoader({
   const header = (
     <div className="flex flex-col gap-1">
       <BackLink href={returnTo} label={m.form.back} />
-      <h2 className="font-heading text-xl font-semibold tracking-tight">{m.form.editTitle}</h2>
+      <h2 className="font-heading text-xl font-semibold tracking-tight">
+        {tx?.transfer ? m.form.editTransferTitle : m.form.editTitle}
+      </h2>
     </div>
   );
 
@@ -60,9 +62,15 @@ export async function EditTransactionLoader({
   }
 
   const { kind, magnitude } = entryFromAmount(tx.amount);
-  // Active accounts, plus this transaction's own account even if it's archived.
+  // A transfer opens as a whole, whichever leg was tapped: "from" is the leg going out.
+  const counterpartId = tx.transfer?.counterpart?.accountId ?? "";
+  const fromAccountId = tx.transfer && tx.amount > 0n ? counterpartId : tx.accountId;
+  const toAccountId = tx.transfer ? (tx.amount > 0n ? tx.accountId : counterpartId) : "";
+  // Active accounts, plus this transaction's own accounts even if archived.
   const accountOptions = accounts
-    .filter((account) => !account.archived || account.id === tx.accountId)
+    .filter(
+      (account) => !account.archived || account.id === tx.accountId || account.id === counterpartId,
+    )
     .map(({ id: accountId, name, currency, openingDate }) => ({
       id: accountId,
       name,
@@ -76,21 +84,28 @@ export async function EditTransactionLoader({
       <TransactionForm
         messages={m.form}
         locale={prefs.locale}
-        transactionId={tx.id}
+        transactionId={tx.transfer ? undefined : tx.id}
+        transferGroupId={tx.transfer?.groupId}
         returnTo={returnTo}
         accounts={accountOptions}
         categories={categorySelectOptions(categories, prefs.locale, tx.category?.id ?? null)}
         defaults={{
-          kind,
+          kind: tx.transfer ? "transfer" : kind,
           amount: formatAmountInput(magnitude, tx.account.currency),
-          accountId: tx.accountId,
+          accountId: fromAccountId,
           categoryId: tx.category?.id ?? "",
+          toAccountId,
           date: tx.date,
           note: tx.note ?? "",
         }}
       />
       <div className="border-t border-border pt-6">
-        <DeleteTransactionButton transactionId={tx.id} returnTo={returnTo} messages={m.form} />
+        <DeleteTransactionButton
+          transactionId={tx.id}
+          transferGroupId={tx.transfer?.groupId}
+          returnTo={returnTo}
+          messages={m.form}
+        />
       </div>
     </div>
   );

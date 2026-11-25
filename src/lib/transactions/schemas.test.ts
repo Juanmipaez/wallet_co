@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   parseTransactionForm,
+  parseTransferForm,
+  transferAccountIds,
   safeReturnPath,
   transactionAccountId,
   transactionErrorFromDb,
@@ -94,6 +96,106 @@ describe("parseTransactionForm", () => {
       ok: false,
       error: "generic",
     });
+  });
+});
+
+const TO_ACCOUNT_ID = "a0000000-0000-4000-8000-000000000002";
+
+const validTransfer = {
+  amount: "150k",
+  fromAccountId: ACCOUNT_ID,
+  toAccountId: TO_ACCOUNT_ID,
+  date: "2026-11-20",
+  note: " Pago tarjeta ",
+};
+
+const cop = { from: "COP", to: "COP" };
+
+describe("parseTransferForm", () => {
+  it("parses the amount as a positive magnitude in minor units", () => {
+    expect(parseTransferForm(validTransfer, cop)).toEqual({
+      ok: true,
+      data: {
+        amount: 15_000_000n, // 150.000 COP
+        fromAccountId: ACCOUNT_ID,
+        toAccountId: TO_ACCOUNT_ID,
+        date: "2026-11-20",
+        note: "Pago tarjeta",
+      },
+    });
+  });
+
+  it("accepts a quick-add pad expression", () => {
+    const result = parseTransferForm({ ...validTransfer, amount: "100k+50k" }, cop);
+    expect(result.ok && result.data.amount).toBe(15_000_000n);
+  });
+
+  it("stores an empty note as null", () => {
+    const result = parseTransferForm({ ...validTransfer, note: "" }, cop);
+    expect(result.ok && result.data.note).toBeNull();
+  });
+
+  it("requires the account the money goes to", () => {
+    expect(parseTransferForm({ ...validTransfer, toAccountId: "" }, cop)).toEqual({
+      ok: false,
+      error: "missingToAccount",
+    });
+  });
+
+  it("rejects a transfer to the same account", () => {
+    expect(
+      parseTransferForm({ ...validTransfer, toAccountId: ACCOUNT_ID }, cop),
+    ).toEqual({ ok: false, error: "sameAccount" });
+  });
+
+  it("rejects accounts in different currencies (until #23)", () => {
+    expect(parseTransferForm(validTransfer, { from: "COP", to: "USD" })).toEqual({
+      ok: false,
+      error: "currencyMismatch",
+    });
+  });
+
+  it.each(["", "0", "abc", "-5.000", "25k+"])("rejects the amount %j", (amount) => {
+    expect(parseTransferForm({ ...validTransfer, amount }, cop)).toEqual({
+      ok: false,
+      error: "invalidAmount",
+    });
+  });
+
+  it("rejects an invalid date", () => {
+    expect(parseTransferForm({ ...validTransfer, date: "2026-13-01" }, cop)).toEqual({
+      ok: false,
+      error: "invalidDate",
+    });
+  });
+
+  it("rejects a note over 200 characters", () => {
+    expect(parseTransferForm({ ...validTransfer, note: "x".repeat(201) }, cop)).toEqual({
+      ok: false,
+      error: "noteTooLong",
+    });
+  });
+
+  it("rejects a missing source account", () => {
+    expect(parseTransferForm({ ...validTransfer, fromAccountId: "nope" }, cop)).toEqual({
+      ok: false,
+      error: "accountNotFound",
+    });
+  });
+});
+
+describe("transferAccountIds", () => {
+  it("returns both account ids from raw input", () => {
+    expect(transferAccountIds(validTransfer)).toEqual({
+      fromAccountId: ACCOUNT_ID,
+      toAccountId: TO_ACCOUNT_ID,
+    });
+  });
+
+  it("returns null when either is missing or not a uuid", () => {
+    expect(transferAccountIds({ ...validTransfer, toAccountId: "" })).toBeNull();
+    expect(transferAccountIds({ fromAccountId: ACCOUNT_ID })).toBeNull();
+    expect(transferAccountIds(null)).toBeNull();
   });
 });
 

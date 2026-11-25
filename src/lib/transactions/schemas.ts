@@ -76,6 +76,66 @@ export function parseTransactionForm(
   };
 }
 
+const transferFormSchema = z.object({
+  amount: z.string(),
+  fromAccountId: z.uuid(),
+  /** "" = not chosen yet. */
+  toAccountId: z.union([z.literal(""), z.uuid()]),
+  date: z.string(),
+  note: z.string().trim().max(NOTE_MAX_LENGTH),
+});
+
+export type TransferFormInput = z.input<typeof transferFormSchema>;
+
+export type TransferFormData = {
+  /** Positive: the amount that moves. Minor units of both accounts' currency. */
+  amount: Minor;
+  fromAccountId: string;
+  toAccountId: string;
+  date: string;
+  note: string | null;
+};
+
+/** Both account ids from raw input, so the action can look up their currencies first. */
+export function transferAccountIds(
+  input: unknown,
+): { fromAccountId: string; toAccountId: string } | null {
+  const parsed = z.object({ fromAccountId: z.uuid(), toAccountId: z.uuid() }).safeParse(input);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Validates the transfer form (full form and quick-add). The amount is typed
+ * positive, as a number or a pad expression, in the accounts' shared currency.
+ * Same currency only for now: cross-currency transfers come with FX (#23).
+ */
+export function parseTransferForm(
+  input: unknown,
+  currencies: { from: string; to: string },
+): { ok: true; data: TransferFormData } | { ok: false; error: TransactionErrorKey } {
+  const parsed = transferFormSchema.safeParse(input);
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    if (field === "note") return { ok: false, error: "noteTooLong" };
+    if (field === "fromAccountId") return { ok: false, error: "accountNotFound" };
+    if (field === "toAccountId") return { ok: false, error: "missingToAccount" };
+    return { ok: false, error: "generic" };
+  }
+  const { amount, fromAccountId, toAccountId, date, note } = parsed.data;
+
+  if (toAccountId === "") return { ok: false, error: "missingToAccount" };
+  if (toAccountId === fromAccountId) return { ok: false, error: "sameAccount" };
+  if (currencies.from !== currencies.to) return { ok: false, error: "currencyMismatch" };
+  const magnitude = evaluateAmount(amount, currencies.from);
+  if (magnitude === null) return { ok: false, error: "invalidAmount" };
+  if (!isIsoDate(date)) return { ok: false, error: "invalidDate" };
+
+  return {
+    ok: true,
+    data: { amount: magnitude, fromAccountId, toAccountId, date, note: note === "" ? null : note },
+  };
+}
+
 /** Maps a Postgres error code from a transaction write to a form error. */
 export function transactionErrorFromDb(code: string | undefined): TransactionErrorKey {
   // transactions_guard: the category doesn't exist, isn't theirs or has the wrong kind.

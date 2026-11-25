@@ -38,6 +38,7 @@ export function TransactionDayList({
                 returnTo={returnTo}
                 showAccount={showAccount}
                 uncategorized={m.uncategorized}
+                transferTitle={m.transferTitle}
               />
             ))}
           </ul>

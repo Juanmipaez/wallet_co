@@ -128,6 +128,14 @@ transactions        (account_id, date date,               -- local date in user 
 -- Users create expense/income/transfer/adjustment; interest, fee and
 --   installment_interest come only from the engine job. Engine rows
 --   (source = 'engine') can't be edited or deleted by users.
+-- Transfer (#21): two `transfer` rows sharing transfer_group_id, one < 0 out of
+--   the "from" account and one > 0 into the "to" account. Same user, two
+--   different accounts, same date, no category (a transfer is neither expense
+--   nor income, so it never counts in totals). Same currency: the legs cancel
+--   out (cross-currency in #23, §7). Both legs are written together by the
+--   create_transfer / update_transfer DB functions and deleted together by
+--   transfer_group_id; a deferred pair check rejects anything else (ADR 0007).
+--   transfer_counterpart(tx) returns the other leg (for "Nequi → BBVA").
 -- Deleting a category moves its transactions to "Otros gastos"/"Otros ingresos".
 -- An account with transactions can't change currency; a category with
 --   transactions can't change kind.
@@ -271,9 +279,16 @@ Target: amount + category + save = **3 taps** for the common case.
 - Pad: `7 8 9 ÷ / 4 5 6 × / 1 2 3 − / , 0 ⌫ + / 000 k m ✓`. Holding ⌫ clears. `×`/`÷` bind tighter than `+`/`−`; the math is exact (decimal.js) and rounds half-up to the currency's minor unit once, at the end (`src/lib/finance/calc.ts`). A result ≤ 0, a division by zero or a half-typed expression can't be saved. The full transaction form accepts the same expressions.
 - Chips: "usage" = transactions in the last 90 days (`category_usage` view). Ties and unused categories go alphabetically, system categories last. A category picked from "more" takes the last chip's place.
 - Account: last used with the chosen category → last used at all → first active account; a manual pick wins.
-- Transfer joins the toggle with #21; labels with #22; installments with M2. The expander holds date and note for now.
+- Labels join with #22; installments with M2. The expander holds date and note for now.
 - Undo toast stays 5 s; Undo deletes the transaction. The sheet and toast don't slide with `prefers-reduced-motion`.
 - The sheet loads its data when opened (never in the layout), so it never slows a page down.
+
+**As built (#21, transfers):**
+- The toggle is Gasto / Ingreso / Transferencia; Gasto stays the default.
+- In Transferencia the category chips become "To" account chips: the other active accounts in the "from" account's currency, in display order. The account chip reads "Desde …" and keeps the same default (last used → first active).
+- Transfer + amount + "to" chip + save = 4 taps (one more than an expense, for the toggle).
+- "Last used account" counts a transfer's "from" account, not the one it went to.
+- Undo deletes both legs. Activity shows both legs ("Nequi → BBVA", amount in a neutral colour); tapping either opens the whole transfer. An existing transfer can't switch to expense/income (delete and record again).
 
 ### 8.2 Look & feel
 

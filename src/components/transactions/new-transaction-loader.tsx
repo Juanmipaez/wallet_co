@@ -74,6 +74,7 @@ export async function NewTransactionLoader({
           amount: "",
           accountId: first.id,
           categoryId: "",
+          toAccountId: "",
           date: todayInTimeZone(new Date(), prefs.timezone),
           note: "",
         }}

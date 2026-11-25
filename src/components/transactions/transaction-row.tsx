@@ -1,12 +1,15 @@
+import { ArrowLeftRightIcon } from "lucide-react";
 import Link from "next/link";
 
 import { CategoryIcon } from "@/components/categories/category-icon";
 import type { Transaction } from "@/lib/db/transactions";
 import { formatMoney } from "@/lib/finance/money";
+import { format } from "@/lib/i18n";
 
 /**
  * One transaction: category icon, category (or note) and account, signed amount.
- * Opens the edit form; `returnTo` brings the user back to where they came from.
+ * A transfer leg shows "Nequi → BBVA" in a neutral colour: it's neither spending
+ * nor income. Opens the edit form; `returnTo` brings the user back.
  */
 export function TransactionRow({
   transaction: tx,
@@ -14,6 +17,7 @@ export function TransactionRow({
   returnTo,
   showAccount,
   uncategorized,
+  transferTitle,
 }: {
   transaction: Transaction;
   locale: string;
@@ -21,8 +25,16 @@ export function TransactionRow({
   /** False on an account's own page, where the account is obvious. */
   showAccount: boolean;
   uncategorized: string;
+  /** e.g. "{from} → {to}". */
+  transferTitle: string;
 }) {
-  const title = tx.category?.name ?? uncategorized;
+  const other = tx.transfer?.counterpart?.name ?? "…";
+  const title = tx.transfer
+    ? format(transferTitle, {
+        from: tx.amount < 0n ? tx.account.name : other,
+        to: tx.amount < 0n ? other : tx.account.name,
+      })
+    : (tx.category?.name ?? uncategorized);
   const subtitle = [tx.note, showAccount ? tx.account.name : null].filter(Boolean).join(" · ");
   const negative = tx.amount < 0n;
 
@@ -36,7 +48,11 @@ export function TransactionRow({
           className="flex size-10 shrink-0 items-center justify-center rounded-full text-white"
           style={{ backgroundColor: tx.category?.color ?? "var(--muted-foreground)" }}
         >
-          <CategoryIcon icon={tx.category?.icon ?? null} className="size-5" />
+          {tx.transfer ? (
+            <ArrowLeftRightIcon className="size-5" aria-hidden />
+          ) : (
+            <CategoryIcon icon={tx.category?.icon ?? null} className="size-5" />
+          )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{title}</span>
@@ -46,7 +62,11 @@ export function TransactionRow({
         </span>
         <span
           className={`shrink-0 font-medium tabular-nums ${
-            negative ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"
+            tx.transfer
+              ? ""
+              : negative
+                ? "text-destructive"
+                : "text-emerald-600 dark:text-emerald-400"
           }`}
         >
           {formatMoney(tx.amount, tx.account.currency, locale)}
