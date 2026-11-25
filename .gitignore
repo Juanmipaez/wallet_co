@@ -17,6 +17,7 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+e2e/.auth/
 
 # Environment and secrets (commit only .env.example)
 .env

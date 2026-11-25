@@ -119,6 +119,14 @@ pnpm test
 pnpm test:db                # database tests (needs supabase start)
 ```
 
+End-to-end tests drive the app in Chromium at phone size (375 px), in light and dark mode. Each run signs up a new throwaway user through the real email-code login, reading the code from the local test inbox. They need `supabase start`; they start `pnpm dev` themselves, or reuse one that's already running.
+
+```bash
+pnpm exec playwright install chromium   # once, downloads the browser
+pnpm test:e2e                           # run them all
+pnpm test:e2e:ui                        # watch them run, step by step
+```
+
 Database changes:
 
 ```bash
