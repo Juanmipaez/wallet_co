@@ -115,7 +115,7 @@ git log --oneline                             # the whole PR is one commit
   gh repo edit --enable-squash-merge --enable-merge-commit=false --enable-rebase-merge=false --delete-branch-on-merge
   gh api -X PATCH repos/Juanmipaez/wallet_co -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES
   ```
-- **Settings → Rules → Rulesets → New branch ruleset** targeting the default branch: **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (0 required approvals, since you work alone). After CI exists (M0), also **Require status checks to pass**.
+- **Settings → Rules → Rulesets → New branch ruleset** targeting the default branch: **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (0 required approvals, since you work alone; under *Additional settings*, **Allowed merge methods: Squash** only, matching the setting above, or GitHub blocks every merge). After CI exists (M0), also **Require status checks to pass**.
   - On a free account, rules on a **private** repo aren't enforced. Make the repo public when you're ready to show it, or get GitHub Pro free through the GitHub Student Developer Pack.
 - **Issues → Milestones:** create `M0 — Skeleton` … `M4 — Polish` from [SPEC §4](SPEC.md#4-milestones). Each feature becomes an issue in its milestone.
 
