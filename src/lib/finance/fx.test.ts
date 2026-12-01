@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { D } from "./decimal";
-import { convertMinor, crossRate, isRateStale, type FxRates } from "./fx";
+import {
+  convertMinor,
+  crossRate,
+  impliedRate,
+  isRateStale,
+  quotedRate,
+  type FxRates,
+} from "./fx";
 import { minor } from "./money";
 
 // TRM certified for 2026-11-25 (datos.gov.co) and the ECB rate that day
@@ -90,5 +97,62 @@ describe("isRateStale", () => {
 
   it("accepts a custom limit", () => {
     expect(isRateStale("2026-11-24", "2026-11-25", 0)).toBe(true);
+  });
+});
+
+describe("impliedRate", () => {
+  // Units of the "in" currency per 1 unit of the "out" currency, in major units,
+  // rounded half-up to the 10 decimals of transactions.fx_rate (SPEC §7).
+  // Expected values computed independently with Python's decimal.
+  it.each([
+    // [label, out, outCurrency, in, inCurrency, expected]
+    ["US$ 100 → $ 392.150 COP", 10_000n, "USD", 39_215_000n, "COP", "3921.5000000000"],
+    ["$ 1.000.000 COP → US$ 278,39", 100_000_000n, "COP", 27_839n, "USD", "0.0002783900"],
+    ["€ 100 → US$ 109,35", 10_000n, "EUR", 10_935n, "USD", "1.0935000000"],
+    ["¥ 1.500 (no decimals) → US$ 10,00", 1_500n, "JPY", 1_000n, "USD", "0.0066666667"],
+    ["US$ 10,00 → ¥ 1.500", 1_000n, "USD", 1_500n, "JPY", "150.0000000000"],
+  ] as const)("%s", (_label, out, outCurrency, inAmount, inCurrency, expected) => {
+    expect(impliedRate(minor(out), outCurrency, minor(inAmount), inCurrency)?.toFixed(10)).toBe(
+      expected,
+    );
+  });
+
+  it("is null when the rate rounds to zero at 10 decimals", () => {
+    // $ 1.000.000.000.000 COP → US$ 0,01: 1e-14
+    expect(impliedRate(minor(100_000_000_000_000n), "COP", minor(1n), "USD")).toBeNull();
+  });
+
+  it("is null when the rate doesn't fit numeric(20,10)", () => {
+    // US$ 0,01 → ¥ 1.000.000.000: 1e11
+    expect(impliedRate(minor(1n), "USD", minor(1_000_000_000n), "JPY")).toBeNull();
+  });
+
+  it("rejects amounts that aren't positive", () => {
+    expect(() => impliedRate(minor(0n), "USD", minor(100n), "COP")).toThrow(RangeError);
+    expect(() => impliedRate(minor(100n), "USD", minor(-100n), "COP")).toThrow(RangeError);
+  });
+});
+
+describe("quotedRate", () => {
+  it("quotes 1 unit of the out currency when it's worth more", () => {
+    const quote = quotedRate(minor(10_000n), "USD", minor(39_215_000n), "COP");
+    expect(quote.base).toBe("USD");
+    expect(quote.quote).toBe("COP");
+    expect(quote.rate.toFixed(2)).toBe("3921.50");
+  });
+
+  it("flips so the rate is ≥ 1 when sending the weaker currency", () => {
+    // 1.000.000 / 278,39 = 3592,0830489600…
+    const quote = quotedRate(minor(100_000_000n), "COP", minor(27_839n), "USD");
+    expect(quote.base).toBe("USD");
+    expect(quote.quote).toBe("COP");
+    expect(quote.rate.toFixed(10)).toBe("3592.0830489601");
+  });
+
+  it("works from the amounts, not the rounded stored rate", () => {
+    // ¥ 1.500 → US$ 10: exactly 150, not 1 / 0,0066666667
+    const quote = quotedRate(minor(1_500n), "JPY", minor(1_000n), "USD");
+    expect(quote).toMatchObject({ base: "USD", quote: "JPY" });
+    expect(quote.rate.toString()).toBe("150");
   });
 });
