@@ -137,7 +137,9 @@ describe("parseTransferForm", () => {
     expect(parseTransferForm(validTransfer, cop)).toEqual({
       ok: true,
       data: {
-        amount: 15_000_000n, // 150.000 COP
+        amountOut: 15_000_000n, // 150.000 COP
+        amountIn: 15_000_000n, // same currency: the same amount, no rate
+        fxRate: null,
         fromAccountId: ACCOUNT_ID,
         toAccountId: TO_ACCOUNT_ID,
         date: "2026-11-20",
@@ -148,7 +150,7 @@ describe("parseTransferForm", () => {
 
   it("accepts a quick-add pad expression", () => {
     const result = parseTransferForm({ ...validTransfer, amount: "100k+50k" }, cop);
-    expect(result.ok && result.data.amount).toBe(15_000_000n);
+    expect(result.ok && result.data.amountOut).toBe(15_000_000n);
   });
 
   it("stores an empty note as null", () => {
@@ -169,10 +171,70 @@ describe("parseTransferForm", () => {
     ).toEqual({ ok: false, error: "sameAccount" });
   });
 
-  it("rejects accounts in different currencies (until #23)", () => {
-    expect(parseTransferForm(validTransfer, { from: "COP", to: "USD" })).toEqual({
-      ok: false,
-      error: "currencyMismatch",
+  it("ignores a received amount when both accounts share the currency", () => {
+    const result = parseTransferForm({ ...validTransfer, receivedAmount: "1" }, cop);
+    expect(result.ok && result.data).toMatchObject({
+      amountOut: 15_000_000n,
+      amountIn: 15_000_000n,
+      fxRate: null,
+    });
+  });
+
+  describe("between currencies (#23)", () => {
+    const copToUsd = { from: "COP", to: "USD" };
+
+    it("takes the received amount in the other currency and stores the implied rate", () => {
+      // 1.000.000 COP → US$ 278,39: 0,00027839 USD per COP
+      const input = { ...validTransfer, amount: "1.000.000", receivedAmount: "278,39" };
+      expect(parseTransferForm(input, copToUsd)).toEqual({
+        ok: true,
+        data: {
+          amountOut: 100_000_000n,
+          amountIn: 27_839n,
+          fxRate: "0.0002783900",
+          fromAccountId: ACCOUNT_ID,
+          toAccountId: TO_ACCOUNT_ID,
+          date: "2026-11-20",
+          note: "Pago tarjeta",
+        },
+      });
+    });
+
+    it("reads the received amount with the destination currency's decimals", () => {
+      // US$ 10 → ¥ 1.500: JPY has no decimals, so "1.500" is fifteen hundred.
+      const input = { ...validTransfer, amount: "10", receivedAmount: "1.500" };
+      const result = parseTransferForm(input, { from: "USD", to: "JPY" });
+      expect(result.ok && result.data).toMatchObject({
+        amountOut: 1_000n,
+        amountIn: 1_500n,
+        fxRate: "150.0000000000",
+      });
+    });
+
+    it("requires the received amount", () => {
+      expect(parseTransferForm(validTransfer, copToUsd)).toEqual({
+        ok: false,
+        error: "missingReceivedAmount",
+      });
+      expect(
+        parseTransferForm({ ...validTransfer, receivedAmount: "  " }, copToUsd),
+      ).toEqual({ ok: false, error: "missingReceivedAmount" });
+    });
+
+    it.each(["0", "abc", "1,234"])("rejects the received amount %j", (receivedAmount) => {
+      expect(parseTransferForm({ ...validTransfer, receivedAmount }, copToUsd)).toEqual({
+        ok: false,
+        error: "invalidReceivedAmount",
+      });
+    });
+
+    it("rejects amounts whose rate can't be stored (a typo)", () => {
+      // $ 1.000.000.000.000 COP → US$ 0,01
+      const input = { ...validTransfer, amount: "1.000.000.000.000", receivedAmount: "0,01" };
+      expect(parseTransferForm(input, copToUsd)).toEqual({
+        ok: false,
+        error: "invalidReceivedAmount",
+      });
     });
   });
 

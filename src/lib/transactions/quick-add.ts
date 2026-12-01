@@ -61,8 +61,8 @@ export function pickAccount({
 }
 
 /**
- * The accounts a transfer can go to: the other active accounts in the source
- * account's currency, in display order (cross-currency transfers come in #23).
+ * The accounts a transfer can go to: every other active account, in display
+ * order. Any currency: across currencies the form also asks what was received (#23).
  */
 export function transferTargets<T extends { id: string; currency: string }>(
   accounts: readonly T[],
@@ -70,5 +70,5 @@ export function transferTargets<T extends { id: string; currency: string }>(
 ): T[] {
   const from = accounts.find((account) => account.id === fromId);
   if (!from) return [];
-  return accounts.filter((account) => account.id !== from.id && account.currency === from.currency);
+  return accounts.filter((account) => account.id !== from.id);
 }

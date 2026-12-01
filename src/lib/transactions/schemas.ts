@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { isIsoDate } from "@/lib/dates";
 import { evaluateAmount } from "@/lib/finance/calc";
+import { impliedRate } from "@/lib/finance/fx";
 import type { Minor } from "@/lib/finance/money";
 import { ENTRY_KINDS, signedAmount, type EntryKind } from "@/lib/finance/transactions";
 import type { Messages } from "@/lib/i18n";
@@ -90,6 +91,8 @@ const transferFormSchema = z.object({
   fromAccountId: z.uuid(),
   /** "" = not chosen yet. */
   toAccountId: z.union([z.literal(""), z.uuid()]),
+  /** Cross-currency only: what the "to" account received, in its currency (#23). */
+  receivedAmount: z.string().trim().default(""),
   date: z.string(),
   note: z.string().trim().max(NOTE_MAX_LENGTH),
 });
@@ -97,8 +100,15 @@ const transferFormSchema = z.object({
 export type TransferFormInput = z.input<typeof transferFormSchema>;
 
 export type TransferFormData = {
-  /** Positive: the amount that moves. Minor units of both accounts' currency. */
-  amount: Minor;
+  /** Positive: what leaves the "from" account, in its currency's minor units. */
+  amountOut: Minor;
+  /** Positive: what enters the "to" account, in its currency's minor units. */
+  amountIn: Minor;
+  /**
+   * Cross-currency only: the implied rate as an exact decimal string with 10
+   * decimals ("to" units per 1 "from" unit, SPEC §7). Null for one currency.
+   */
+  fxRate: string | null;
   fromAccountId: string;
   toAccountId: string;
   date: string;
@@ -115,8 +125,9 @@ export function transferAccountIds(
 
 /**
  * Validates the transfer form (full form and quick-add). The amount is typed
- * positive, as a number or a pad expression, in the accounts' shared currency.
- * Same currency only for now: cross-currency transfers come with FX (#23).
+ * positive, as a number or a pad expression, in the "from" account's currency.
+ * Between currencies (#23) the received amount is required too, in the "to"
+ * account's currency, and the implied rate comes from the two amounts.
  */
 export function parseTransferForm(
   input: unknown,
@@ -130,18 +141,38 @@ export function parseTransferForm(
     if (field === "toAccountId") return { ok: false, error: "missingToAccount" };
     return { ok: false, error: "generic" };
   }
-  const { amount, fromAccountId, toAccountId, date, note } = parsed.data;
+  const { amount, receivedAmount, fromAccountId, toAccountId, date, note } = parsed.data;
 
   if (toAccountId === "") return { ok: false, error: "missingToAccount" };
   if (toAccountId === fromAccountId) return { ok: false, error: "sameAccount" };
-  if (currencies.from !== currencies.to) return { ok: false, error: "currencyMismatch" };
-  const magnitude = evaluateAmount(amount, currencies.from);
-  if (magnitude === null) return { ok: false, error: "invalidAmount" };
+  const amountOut = evaluateAmount(amount, currencies.from);
+  if (amountOut === null) return { ok: false, error: "invalidAmount" };
+
+  let amountIn = amountOut;
+  let fxRate: string | null = null;
+  if (currencies.from !== currencies.to) {
+    if (receivedAmount === "") return { ok: false, error: "missingReceivedAmount" };
+    const received = evaluateAmount(receivedAmount, currencies.to);
+    if (received === null) return { ok: false, error: "invalidReceivedAmount" };
+    const rate = impliedRate(amountOut, currencies.from, received, currencies.to);
+    if (rate === null) return { ok: false, error: "invalidReceivedAmount" };
+    amountIn = received;
+    fxRate = rate.toFixed(10);
+  }
+
   if (!isIsoDate(date)) return { ok: false, error: "invalidDate" };
 
   return {
     ok: true,
-    data: { amount: magnitude, fromAccountId, toAccountId, date, note: note === "" ? null : note },
+    data: {
+      amountOut,
+      amountIn,
+      fxRate,
+      fromAccountId,
+      toAccountId,
+      date,
+      note: note === "" ? null : note,
+    },
   };
 }
 

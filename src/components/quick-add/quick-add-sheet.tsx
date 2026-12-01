@@ -2,7 +2,7 @@
 
 import { CalendarIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 
 import { quickAddTransaction, quickAddTransfer } from "@/app/(app)/activity/actions";
 import { LabelPicker } from "@/components/labels/label-picker";
@@ -20,6 +20,12 @@ import { FORM_KINDS, signedAmount, type FormKind } from "@/lib/finance/transacti
 import { format, type Messages } from "@/lib/i18n";
 import { applyPadKey, type PadKey } from "@/lib/transactions/pad";
 import { pickAccount, rankCategoryChips, transferTargets } from "@/lib/transactions/quick-add";
+import {
+  formatRate,
+  ratesFromRows,
+  suggestReceived,
+  typedRate,
+} from "@/lib/transactions/transfer-amounts";
 import { NOTE_MAX_LENGTH, type TransactionErrorKey } from "@/lib/transactions/schemas";
 
 export type QuickAddSaved = {
@@ -81,6 +87,11 @@ export function QuickAddSheet({
   const [chosenAccountId, setChosenAccountId] = useState<string | null>(null);
   /** Transfer only: the account the money goes to. */
   const [toAccountId, setToAccountId] = useState<string | null>(null);
+  /**
+   * Cross-currency transfer only (#23): what the "to" account received, as
+   * typed. null = follow the suggestion from today's rate.
+   */
+  const [receivedText, setReceivedText] = useState<string | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [note, setNote] = useState("");
   /** Expense/income only (#22): label names, existing or new. */
@@ -103,9 +114,12 @@ export function QuickAddSheet({
     : null;
   const account = data?.accounts.find((option) => option.id === accountId) ?? null;
   const isTransfer = kind === "transfer";
-  // "To" chips follow the "from" account: same currency, not itself.
+  // "To" chips follow the "from" account: any other account.
   const targets = data ? transferTargets(data.accounts, accountId) : [];
   const toAccount = targets.find((option) => option.id === toAccountId) ?? null;
+  const crossCurrency =
+    isTransfer && account !== null && toAccount !== null && toAccount.currency !== account.currency;
+  const rates = useMemo(() => ratesFromRows(data?.fxRates ?? []), [data?.fxRates]);
 
   // Amount: the expression's value, previewed even while an operator is pending.
   const ready = trimTrailingOperator(expression);
@@ -116,6 +130,16 @@ export function QuickAddSheet({
       ? formatMoney(isTransfer ? magnitude : signedAmount(kind, magnitude), account.currency, locale)
       : null;
   const showsMath = [...expression].some(isCalcOperator);
+
+  // Cross-currency: what arrives, pre-filled from today's rate until edited.
+  const received =
+    crossCurrency && account && toAccount
+      ? (receivedText ?? suggestReceived(ready, account.currency, toAccount.currency, rates))
+      : "";
+  const receivedRate =
+    crossCurrency && account && toAccount
+      ? typedRate(ready, received, account.currency, toAccount.currency)
+      : null;
 
   // Chips: top 8 by usage; a category picked from "Más" takes the last chip's place.
   const ranked =
@@ -136,7 +160,7 @@ export function QuickAddSheet({
     magnitude !== null &&
     account !== null &&
     effectiveDate !== "" &&
-    (isTransfer ? toAccount !== null : categoryId !== null);
+    (isTransfer ? toAccount !== null && (!crossCurrency || receivedRate !== null) : categoryId !== null);
 
   function press(key: PadKey) {
     setError(null);
@@ -148,6 +172,7 @@ export function QuickAddSheet({
     setKind(next);
     setCategoryId(null);
     setToAccountId(null);
+    setReceivedText(null);
     setError(null);
   }
 
@@ -161,6 +186,7 @@ export function QuickAddSheet({
           amount: ready,
           fromAccountId: account.id,
           toAccountId: toAccount.id,
+          receivedAmount: crossCurrency ? received : "",
           date: effectiveDate,
           note,
         });
@@ -280,6 +306,38 @@ export function QuickAddSheet({
         </span>
       </output>
 
+      {crossCurrency && toAccount ? (
+        // Cross-currency (#23): pre-filled, so saving still takes no extra tap.
+        <div className="flex items-center gap-3 px-1">
+          <Label htmlFor="quick-add-received" className="shrink-0 text-muted-foreground">
+            {m.received}
+          </Label>
+          <Input
+            id="quick-add-received"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={formatMoney(0n as Minor, toAccount.currency, locale)}
+            value={received}
+            onChange={(event) => {
+              setReceivedText(event.target.value);
+              setError(null);
+            }}
+            className="h-11 flex-1 text-right text-base tabular-nums"
+            aria-invalid={error === "missingReceivedAmount" || error === "invalidReceivedAmount"}
+            aria-describedby="quick-add-rate"
+          />
+          <span id="quick-add-rate" className="w-28 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+            {receivedRate
+              ? format(m.rate, {
+                  base: receivedRate.base,
+                  quote: receivedRate.quote,
+                  rate: formatRate(receivedRate.rate, locale),
+                })
+              : toAccount.currency}
+          </span>
+        </div>
+      ) : null}
+
       {/* Middle area: chips, or one of the lists. Fixed height so the pad doesn't jump. */}
       <div className="h-[9.75rem] overflow-y-auto overscroll-contain" data-base-ui-swipe-ignore="">
         {status === "loading" ? (
@@ -324,6 +382,7 @@ export function QuickAddSheet({
                 className={LIST_ITEM}
                 onClick={() => {
                   setChosenAccountId(option.id);
+                  setReceivedText(null);
                   setError(null);
                   setPanel("main");
                 }}
@@ -383,6 +442,7 @@ export function QuickAddSheet({
             selectedId={toAccount?.id ?? null}
             onSelect={(id) => {
               setToAccountId(id);
+              setReceivedText(null);
               setError(null);
             }}
             label={m.to}

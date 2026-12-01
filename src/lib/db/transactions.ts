@@ -20,8 +20,14 @@ export type Transaction = {
   createdAt: string;
   account: { name: string; currency: string; color: string | null };
   category: { id: string; name: string; icon: string | null; color: string | null } | null;
-  /** Set for transfer legs: the group and the other leg's account (SPEC §5.2). */
-  transfer: { groupId: string; counterpart: { accountId: string; name: string } | null } | null;
+  /**
+   * Set for transfer legs: the group and the other leg (SPEC §5.2). Its amount
+   * is in its own account's currency, which differs across currencies (#23).
+   */
+  transfer: {
+    groupId: string;
+    counterpart: { accountId: string; name: string; currency: string; amount: Minor } | null;
+  } | null;
   /** Unsorted: use sortByName. Always empty for transfers (#22). */
   labels: Label[];
 };
@@ -33,7 +39,7 @@ const COLUMNS = `
   id, account_id, date, amount_minor, kind, note, source, created_at, transfer_group_id,
   account:accounts!inner (name, currency, color),
   category:categories (id, name, icon, color),
-  counterpart:transfer_counterpart (account_id, account:accounts (name)),
+  counterpart:transfer_counterpart (account_id, amount_minor, account:accounts (name, currency)),
   labels (id, name, color)
 `;
 
@@ -52,7 +58,11 @@ type TransactionRow = {
   account: { name: string; currency: string; color: string | null };
   category: { id: string; name: string; icon: string | null; color: string | null } | null;
   transfer_group_id: string | null;
-  counterpart: { account_id: string; account: { name: string } | null } | null;
+  counterpart: {
+    account_id: string;
+    amount_minor: number | string;
+    account: { name: string; currency: string } | null;
+  } | null;
   labels: Label[];
 };
 
@@ -72,7 +82,12 @@ function toTransaction(row: TransactionRow): Transaction {
       ? {
           groupId: row.transfer_group_id,
           counterpart: row.counterpart
-            ? { accountId: row.counterpart.account_id, name: row.counterpart.account?.name ?? "" }
+            ? {
+                accountId: row.counterpart.account_id,
+                name: row.counterpart.account?.name ?? "",
+                currency: row.counterpart.account?.currency ?? row.account.currency,
+                amount: toMinor(row.counterpart.amount_minor),
+              }
             : null,
         }
       : null,

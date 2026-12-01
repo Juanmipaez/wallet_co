@@ -3,9 +3,11 @@ import { todayInTimeZone } from "@/lib/dates";
 import { listAccounts } from "@/lib/db/accounts";
 import { listCategories, type Category } from "@/lib/db/categories";
 import { listLabels, type Label } from "@/lib/db/labels";
+import { getRateRowsOn } from "@/lib/db/fx";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { createClient } from "@/lib/db/server";
 import { sortByName } from "@/lib/labels/sort";
+import type { FxRateRow } from "@/lib/transactions/transfer-amounts";
 
 /** What the quick-add sheet needs. Plain JSON (no Map, no bigint): it crosses a server action. */
 export type QuickAddData = {
@@ -24,6 +26,11 @@ export type QuickAddData = {
   lastOverall: string | null;
   /** The user's labels, sorted by name. */
   labels: Label[];
+  /**
+   * Today's rates, to pre-fill what a cross-currency transfer receives (#23).
+   * Empty when all accounts share one currency (no query then).
+   */
+  fxRates: FxRateRow[];
 };
 
 /** Reads the session: call from a server action or server component. */
@@ -56,16 +63,19 @@ export async function loadQuickAddData(): Promise<QuickAddData> {
     if (row.last_account_id) lastByCategory[row.category_id] = row.last_account_id;
   }
 
+  const today = todayInTimeZone(new Date(), prefs.timezone);
+  const active = accounts.filter((account) => !account.archived);
+  const currencies = new Set(active.map((account) => account.currency));
+
   return {
     locale: prefs.locale,
-    today: todayInTimeZone(new Date(), prefs.timezone),
-    accounts: accounts
-      .filter((account) => !account.archived)
-      .map(({ id, name, currency, color, type }) => ({ id, name, currency, color, type })),
+    today,
+    accounts: active.map(({ id, name, currency, color, type }) => ({ id, name, currency, color, type })),
     categories: categories.filter((category) => !category.archived),
     usage,
     lastByCategory,
     lastOverall: lastResult.data?.account_id ?? null,
     labels: sortByName(labels, prefs.locale),
+    fxRates: currencies.size > 1 ? await getRateRowsOn(today) : [],
   };
 }

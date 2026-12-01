@@ -112,12 +112,9 @@ describe("transferTargets", () => {
     { id: "nu", currency: "COP" },
   ];
 
-  it("offers the other accounts in the same currency, in display order", () => {
-    expect(transferTargets(accounts, "nequi").map((a) => a.id)).toEqual(["bbva", "nu"]);
-  });
-
-  it("follows the currency of the source account", () => {
-    expect(transferTargets(accounts, "wise")).toEqual([]);
+  it("offers every other account, in any currency, in display order (#23)", () => {
+    expect(transferTargets(accounts, "nequi").map((a) => a.id)).toEqual(["bbva", "wise", "nu"]);
+    expect(transferTargets(accounts, "wise").map((a) => a.id)).toEqual(["nequi", "bbva", "nu"]);
   });
 
   it("offers nothing without a source account", () => {

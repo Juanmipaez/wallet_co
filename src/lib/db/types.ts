@@ -197,7 +197,7 @@ isOneToOne: false
           }
           Functions: {
             "create_transfer":
-{ Args: { "amount_minor": number,"date": string,"from_account_id": string,"note"?: string,"to_account_id": string }; Returns: string
+{ Args: { "amount_in_minor": number,"amount_out_minor": number,"date": string,"from_account_id": string,"fx_rate": number,"note"?: string,"to_account_id": string }; Returns: string
                            },
 "fx_rates_on":
 { Args: { "p_date": string }; Returns: {
@@ -219,7 +219,7 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "update_transfer":
-{ Args: { "amount_minor": number,"date": string,"from_account_id": string,"note"?: string,"to_account_id": string,"transfer_group_id": string }; Returns: boolean
+{ Args: { "amount_in_minor": number,"amount_out_minor": number,"date": string,"from_account_id": string,"fx_rate": number,"note"?: string,"to_account_id": string,"transfer_group_id": string }; Returns: boolean
                            }
           }
           Enums: {
