@@ -3,11 +3,13 @@ import { DeleteTransactionButton } from "@/components/transactions/delete-transa
 import { TransactionForm } from "@/components/transactions/transaction-form";
 import { categorySelectOptions } from "@/lib/categories/options";
 import { listAccounts } from "@/lib/db/accounts";
+import { todayInTimeZone } from "@/lib/dates";
 import { listCategories } from "@/lib/db/categories";
+import { getRateRowsOn } from "@/lib/db/fx";
 import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { getTransaction } from "@/lib/db/transactions";
-import { formatAmountInput } from "@/lib/finance/money";
+import { formatAmountInput, minor } from "@/lib/finance/money";
 import { entryFromAmount } from "@/lib/finance/transactions";
 import type { Messages } from "@/lib/i18n";
 import { sortByName } from "@/lib/labels/sort";
@@ -68,9 +70,25 @@ export async function EditTransactionLoader({
 
   const { kind, magnitude } = entryFromAmount(tx.amount);
   // A transfer opens as a whole, whichever leg was tapped: "from" is the leg going out.
-  const counterpartId = tx.transfer?.counterpart?.accountId ?? "";
-  const fromAccountId = tx.transfer && tx.amount > 0n ? counterpartId : tx.accountId;
-  const toAccountId = tx.transfer ? (tx.amount > 0n ? tx.accountId : counterpartId) : "";
+  const counterpart = tx.transfer?.counterpart ?? null;
+  const counterpartId = counterpart?.accountId ?? "";
+  const tappedIsOut = tx.amount < 0n;
+  const fromAccountId = tx.transfer && !tappedIsOut ? counterpartId : tx.accountId;
+  const toAccountId = tx.transfer ? (tappedIsOut ? counterpartId : tx.accountId) : "";
+  // Each leg in its own currency (#23): the amount is what left, received what arrived.
+  const tapped = { amount: tx.amount, currency: tx.account.currency };
+  const other = counterpart
+    ? { amount: counterpart.amount, currency: counterpart.currency }
+    : tapped;
+  const outLeg = tappedIsOut ? tapped : other;
+  const inLeg = tappedIsOut ? other : tapped;
+  const amountText = tx.transfer
+    ? formatAmountInput(minor(-outLeg.amount), outLeg.currency)
+    : formatAmountInput(magnitude, tx.account.currency);
+  const receivedAmount =
+    tx.transfer && inLeg.currency !== outLeg.currency
+      ? formatAmountInput(inLeg.amount, inLeg.currency)
+      : null;
   // Active accounts, plus this transaction's own accounts even if archived.
   const accountOptions = accounts
     .filter(
@@ -82,6 +100,12 @@ export async function EditTransactionLoader({
       currency,
       openingDate,
     }));
+
+  // Only needed when a transfer is switched to accounts in other currencies (#23).
+  const fxRates =
+    tx.transfer && new Set(accountOptions.map((account) => account.currency)).size > 1
+      ? await getRateRowsOn(todayInTimeZone(new Date(), prefs.timezone))
+      : [];
 
   return (
     <div className="flex flex-col gap-6 py-6">
@@ -96,12 +120,14 @@ export async function EditTransactionLoader({
         accounts={accountOptions}
         categories={categorySelectOptions(categories, prefs.locale, tx.category?.id ?? null)}
         labels={sortByName(labels, prefs.locale)}
+        fxRates={fxRates}
         defaults={{
           kind: tx.transfer ? "transfer" : kind,
-          amount: formatAmountInput(magnitude, tx.account.currency),
+          amount: amountText,
           accountId: fromAccountId,
           categoryId: tx.category?.id ?? "",
           toAccountId,
+          receivedAmount,
           date: tx.date,
           note: tx.note ?? "",
           labels: sortByName(tx.labels, prefs.locale).map((label) => label.name),

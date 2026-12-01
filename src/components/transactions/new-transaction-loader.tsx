@@ -7,6 +7,7 @@ import { categorySelectOptions } from "@/lib/categories/options";
 import { todayInTimeZone } from "@/lib/dates";
 import { listAccounts } from "@/lib/db/accounts";
 import { listCategories } from "@/lib/db/categories";
+import { getRateRowsOn } from "@/lib/db/fx";
 import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import type { Messages } from "@/lib/i18n";
@@ -45,6 +46,11 @@ export async function NewTransactionLoader({
     </div>
   );
 
+  const today = todayInTimeZone(new Date(), prefs.timezone);
+  // Only needed to pre-fill cross-currency transfers (#23).
+  const fxRates =
+    new Set(active.map((account) => account.currency)).size > 1 ? await getRateRowsOn(today) : [];
+
   const first = preselected ?? active[0];
   if (!first) {
     return (
@@ -76,13 +82,15 @@ export async function NewTransactionLoader({
         }))}
         categories={categorySelectOptions(categories, prefs.locale)}
         labels={sortByName(labels, prefs.locale)}
+        fxRates={fxRates}
         defaults={{
           kind: "expense",
           amount: "",
           accountId: first.id,
           categoryId: "",
           toAccountId: "",
-          date: todayInTimeZone(new Date(), prefs.timezone),
+          receivedAmount: null,
+          date: today,
           note: "",
           labels: [],
         }}

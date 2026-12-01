@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 
 import {
   createTransaction,
@@ -23,6 +23,13 @@ import {
 } from "@/lib/finance/transactions";
 import { format, type Messages } from "@/lib/i18n";
 import { transferTargets } from "@/lib/transactions/quick-add";
+import {
+  formatRate,
+  ratesFromRows,
+  suggestReceived,
+  typedRate,
+  type FxRateRow,
+} from "@/lib/transactions/transfer-amounts";
 import { NOTE_MAX_LENGTH, type TransactionErrorKey } from "@/lib/transactions/schemas";
 
 export type TransactionFormDefaults = {
@@ -35,6 +42,11 @@ export type TransactionFormDefaults = {
   categoryId: string;
   /** Transfer only: the account the money goes to. "" = not chosen yet. */
   toAccountId: string;
+  /**
+   * Cross-currency transfer only (#23): what the "to" account received, as
+   * typed. null = follow the suggestion from the stored rate.
+   */
+  receivedAmount: string | null;
   date: string;
   note: string;
   /** Expense/income only: label names, existing or new (#22). */
@@ -66,6 +78,7 @@ export function TransactionForm({
   accounts,
   categories,
   labels,
+  fxRates,
   returnTo,
   locale,
 }: {
@@ -80,6 +93,8 @@ export function TransactionForm({
   categories: CategorySelectOption[];
   /** The user's labels, sorted. */
   labels: LabelOption[];
+  /** Today's rates, to pre-fill a cross-currency transfer's received amount (#23). */
+  fxRates: FxRateRow[];
   /** Where to go after saving: /activity or /accounts/<id>. */
   returnTo: string;
   locale: string;
@@ -101,6 +116,22 @@ export function TransactionForm({
   const account = accounts.find((option) => option.id === values.accountId);
   const categoryOptions = categories.filter((option) => option.kind === values.kind);
   const targets = transferTargets(accounts, values.accountId);
+  const toAccount = isTransfer
+    ? targets.find((option) => option.id === values.toAccountId)
+    : undefined;
+  const crossCurrency =
+    account !== undefined && toAccount !== undefined && toAccount.currency !== account.currency;
+  const rates = useMemo(() => ratesFromRows(fxRates), [fxRates]);
+  // Pre-filled from the stored rate until the user edits it.
+  const received =
+    crossCurrency && account && toAccount
+      ? (values.receivedAmount ??
+        suggestReceived(values.amount, account.currency, toAccount.currency, rates))
+      : "";
+  const receivedRate =
+    crossCurrency && account && toAccount
+      ? typedRate(values.amount, received, account.currency, toAccount.currency)
+      : null;
 
   // Live preview of what the typed amount means ("25k" → −$ 25.000).
   const magnitude =
@@ -122,7 +153,8 @@ export function TransactionForm({
       const { kind, amount, accountId, categoryId, toAccountId, date, note, labels } = values;
       let result;
       if (kind === "transfer") {
-        const transfer = { amount, fromAccountId: accountId, toAccountId, date, note };
+        const receivedAmount = crossCurrency ? received : "";
+        const transfer = { amount, receivedAmount, fromAccountId: accountId, toAccountId, date, note };
         result = transferGroupId
           ? await updateTransfer(transferGroupId, transfer, returnTo)
           : await createTransfer(transfer, returnTo);
@@ -164,7 +196,13 @@ export function TransactionForm({
                 checked={values.kind === kind}
                 onChange={() =>
                   // Categories are per kind, so a kind change clears the choice.
-                  setValues((current) => ({ ...current, kind, categoryId: "", toAccountId: "" }))
+                  setValues((current) => ({
+                    ...current,
+                    kind,
+                    categoryId: "",
+                    toAccountId: "",
+                    receivedAmount: null,
+                  }))
                 }
                 className="sr-only"
               />
@@ -205,8 +243,13 @@ export function TransactionForm({
           id="tx-account"
           value={values.accountId}
           onChange={(event) =>
-            // The "to" account must differ and share the currency: re-pick it.
-            setValues((current) => ({ ...current, accountId: event.target.value, toAccountId: "" }))
+            // The "to" account must differ: re-pick it.
+            setValues((current) => ({
+              ...current,
+              accountId: event.target.value,
+              toAccountId: "",
+              receivedAmount: null,
+            }))
           }
           className={SELECT}
           aria-invalid={error === "accountNotFound"}
@@ -225,11 +268,15 @@ export function TransactionForm({
           <select
             id="tx-to-account"
             value={values.toAccountId}
-            onChange={(event) => set("toAccountId", event.target.value)}
-            className={SELECT}
-            aria-invalid={
-              error === "missingToAccount" || error === "sameAccount" || error === "currencyMismatch"
+            onChange={(event) =>
+              setValues((current) => ({
+                ...current,
+                toAccountId: event.target.value,
+                receivedAmount: null,
+              }))
             }
+            className={SELECT}
+            aria-invalid={error === "missingToAccount" || error === "sameAccount"}
             aria-describedby={targets.length === 0 ? "tx-to-account-hint" : undefined}
             required
           >
@@ -270,6 +317,35 @@ export function TransactionForm({
           </select>
         </div>
       )}
+
+      {crossCurrency && toAccount ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="tx-received">{m.received}</Label>
+          <Input
+            id="tx-received"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={m.amountPlaceholder}
+            value={received}
+            onChange={(event) => set("receivedAmount", event.target.value)}
+            className="h-11 text-base tabular-nums"
+            aria-invalid={error === "missingReceivedAmount" || error === "invalidReceivedAmount"}
+            aria-describedby="tx-received-hint"
+            required
+          />
+          <p id="tx-received-hint" className="text-xs text-muted-foreground tabular-nums">
+            {receivedRate
+              ? format(m.rate, {
+                  base: receivedRate.base,
+                  quote: receivedRate.quote,
+                  rate: formatRate(receivedRate.rate, locale),
+                })
+              : received === "" && values.amount.trim() !== ""
+                ? m.noRate
+                : format(m.receivedHint, { account: toAccount.name, currency: toAccount.currency })}
+          </p>
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="tx-date">{m.date}</Label>
@@ -326,7 +402,9 @@ export function TransactionForm({
         disabled={
           isPending ||
           values.amount.trim() === "" ||
-          (isTransfer ? values.toAccountId === "" : values.categoryId === "")
+          (isTransfer
+            ? values.toAccountId === "" || (crossCurrency && received.trim() === "")
+            : values.categoryId === "")
         }
       >
         {isPending ? m.saving : m.save}

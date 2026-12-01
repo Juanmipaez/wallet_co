@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
-import { dbBigint } from "@/lib/db/amounts";
+import { dbBigint, dbNumeric } from "@/lib/db/amounts";
 import { loadQuickAddData, type QuickAddData } from "@/lib/db/quick-add";
 import { createClient } from "@/lib/db/server";
 import {
@@ -196,7 +196,11 @@ function toTransferArgs(data: TransferFormData) {
   return {
     from_account_id: data.fromAccountId,
     to_account_id: data.toAccountId,
-    amount_minor: dbBigint(data.amount),
+    amount_out_minor: dbBigint(data.amountOut),
+    amount_in_minor: dbBigint(data.amountIn),
+    // Exact decimal string, never a float. Null for a same-currency transfer:
+    // the generated types don't allow null for function args, but PostgREST does.
+    fx_rate: data.fxRate === null ? (null as unknown as number) : dbNumeric(data.fxRate),
     date: data.date,
     // Omitted = null (the functions' default), which also clears a note on edit.
     note: data.note ?? undefined,

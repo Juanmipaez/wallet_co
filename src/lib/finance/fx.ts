@@ -72,3 +72,51 @@ export function isRateStale(
 ): boolean {
   return daysBetween(rateDate, today) > maxAgeDays;
 }
+
+/** Decimals of `transactions.fx_rate` (numeric(20,10)). */
+const STORED_RATE_DECIMALS = 10;
+/** numeric(20,10) holds rates below 10^10. */
+const MAX_STORED_RATE = new D("1e10");
+
+/** Units of `inCurrency` per 1 unit of `outCurrency`, unrounded, from two positive amounts. */
+function rateFromAmounts(out: Minor, outCurrency: string, inAmount: Minor, inCurrency: string): D {
+  if (out <= 0n || inAmount <= 0n) throw new RangeError("Transfer amounts must be positive");
+  return minorToDecimal(inAmount, inCurrency).dividedBy(minorToDecimal(out, outCurrency));
+}
+
+/**
+ * The implied rate of a cross-currency transfer (SPEC §7): units of the "in"
+ * currency per 1 unit of the "out" currency, in major units, rounded half-up to
+ * the 10 decimals that `transactions.fx_rate` stores. Null when it doesn't fit
+ * there (rounds to 0, or ≥ 10^10): the amounts are almost certainly a typo.
+ */
+export function impliedRate(
+  out: Minor,
+  outCurrency: string,
+  inAmount: Minor,
+  inCurrency: string,
+): D | null {
+  const rate = rateFromAmounts(out, outCurrency, inAmount, inCurrency).toDecimalPlaces(
+    STORED_RATE_DECIMALS,
+    D.ROUND_HALF_UP,
+  );
+  if (rate.isZero() || rate.greaterThanOrEqualTo(MAX_STORED_RATE)) return null;
+  return rate;
+}
+
+/**
+ * The same rate for display, quoted the way people read it: 1 unit of the
+ * stronger currency in units of the weaker one ("1 USD = 3.921,50 COP"), so
+ * the number is ≥ 1. Computed from the amounts, unrounded; the UI rounds.
+ */
+export function quotedRate(
+  out: Minor,
+  outCurrency: string,
+  inAmount: Minor,
+  inCurrency: string,
+): { base: string; quote: string; rate: D } {
+  const rate = rateFromAmounts(out, outCurrency, inAmount, inCurrency);
+  return rate.greaterThanOrEqualTo(1)
+    ? { base: outCurrency, quote: inCurrency, rate }
+    : { base: inCurrency, quote: outCurrency, rate: new D(1).dividedBy(rate) };
+}
