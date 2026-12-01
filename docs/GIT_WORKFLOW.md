@@ -4,8 +4,8 @@ How work moves from an idea to `main` in this repo. The short version:
 
 1. `main` is always working and deployable. Nobody commits to it directly.
 2. Every change happens on a short-lived **branch** named after what it does.
-3. Commits follow **Conventional Commits** and each one does one thing.
-4. A branch reaches `main` only through a **pull request (PR)**, merged with a **merge commit** so the history shows the branch.
+3. Commit messages follow **Conventional Commits**. On a branch, commits are checkpoints: as many or as few as you like.
+4. A branch reaches `main` only through a **pull request (PR)**, **squash merged**: the whole PR becomes one commit on `main`, titled with the PR title.
 5. Each finished milestone gets a **version tag** and a GitHub **release**.
 
 All commits are made by the owner. Claude Code writes code and proposes commits, but is blocked from staging, committing, branching or pushing (see [Working with Claude Code](#working-with-claude-code)).
@@ -98,18 +98,23 @@ git push -u origin docs/project-foundation   # -u: remember where this branch pu
 gh pr create --web                           # opens the PR form with the template
 ```
 
-On GitHub: review the **Files changed** tab, then **Merge pull request → Create a merge commit**. Back in the terminal:
+On GitHub: review the **Files changed** tab, then **Squash and merge**. Back in the terminal:
 
 ```bash
 git switch main
-git pull                                      # bring the merge commit down
-git branch -d docs/project-foundation         # delete the local branch
-git log --oneline --graph                     # the branch shows as a bump in the graph
+git pull                                      # bring the squashed commit down
+git branch -D docs/project-foundation         # delete the local branch (-D: see §3)
+git log --oneline                             # the whole PR is one commit
 ```
 
 ### Repository settings on GitHub
 
-- **Settings → General → Pull Requests:** keep **Allow merge commits**, untick squash and rebase merging, tick **Automatically delete head branches**.
+- **Settings → General → Pull Requests:** allow only **squash merging** (untick merge commits and rebase merging), set its default commit message to **Pull request title and commit details**, and tick **Automatically delete head branches**. From the terminal:
+
+  ```bash
+  gh repo edit --enable-squash-merge --enable-merge-commit=false --enable-rebase-merge=false --delete-branch-on-merge
+  gh api -X PATCH repos/Juanmipaez/wallet_co -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES
+  ```
 - **Settings → Rules → Rulesets → New branch ruleset** targeting the default branch: **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (0 required approvals, since you work alone). After CI exists (M0), also **Require status checks to pass**.
   - On a free account, rules on a **private** repo aren't enforced. Make the repo public when you're ready to show it, or get GitHub Pro free through the GitHub Student Developer Pack.
 - **Issues → Milestones:** create `M0 — Skeleton` … `M4 — Polish` from [SPEC §4](SPEC.md#4-milestones). Each feature becomes an issue in its milestone.
@@ -130,21 +135,21 @@ git switch -c feat/12-quick-add
 git status
 git diff                     # unstaged changes, line by line
 
-# 4. Stage and commit in small, meaningful pieces
-git add -p                   # review and stage hunk by hunk (y/n/s/q)
-git commit -m "feat(ui): add quick-add keypad sheet"
-git add src/lib/finance/money.ts src/lib/finance/money.test.ts
-git commit -m "feat(finance): parse k/m suffixes in amounts"
+# 4. Commit: one commit for the task is fine, more if you want checkpoints
+git add -A
+git commit -m "feat(tx): add quick-add sheet"
 
-# 5. Push and open a PR
+# 5. Push and open a PR. Its title becomes the commit on main.
 git push -u origin feat/12-quick-add
 gh pr create --web           # write "Closes #12" in the body
 
-# 6. Merge on GitHub (merge commit), then clean up
+# 6. On GitHub: Squash and merge. Then clean up
 git switch main
 git pull
-git branch -d feat/12-quick-add
+git branch -D feat/12-quick-add
 ```
+
+After a squash merge, `main` holds a new commit with the same changes, not your branch's commits, so `git branch -d` refuses ("not fully merged"). Once the PR shows **Merged**, `-D` is safe: the work is on `main`.
 
 A branch should live hours or a few days, not weeks. If an issue is big, split it.
 
@@ -202,14 +207,20 @@ Bad: `update`, `fixes`, `WIP`, `changes to stuff`, one commit with ten unrelated
 
 ### Pull requests
 
-- One issue per PR. Title in Conventional Commit form (`feat(ui): quick-add keypad`).
+- One issue per PR. **The title becomes the commit on `main`**, so it must be a valid Conventional Commit: `feat(tx): add quick-add sheet`, not `Ci/migrate on merge`.
 - Fill in the template; link the issue with `Closes #N` so it closes on merge.
 - Read your own **Files changed** tab before merging: it's where most mistakes show up.
 - CI must be green before merging (from M0).
 
-### Why merge commits instead of squash
+### Why squash merge
 
-A **merge commit** keeps every commit from the branch and adds one commit that joins it into `main`, so `git log --graph` shows where each feature branched and landed. Squash merging gives a flatter `main` but hides your individual commits. Because the point here is to show (and learn) the workflow, this repo uses merge commits; that's also why commits on branches need to be clean.
+Until M1 this repo used merge commits, which keep every branch commit, so each one had to be clean and build on its own. Splitting every task into several such commits cost a lot of time on a solo project and gave little back. With **squash merge**:
+
+- `main` gets one commit per PR, each a Conventional Commit that links to its PR (and the PR to its issue), so `git log --oneline` reads like a changelog.
+- Commits on a branch are just checkpoints; they stay visible in the PR on GitHub.
+- Every commit on `main` passed CI, which makes `git revert` and `git bisect` simple.
+
+History before M2 (`v0.2.0` and earlier) keeps its merge commits; that's fine, nothing gets rewritten.
 
 ---
 
@@ -251,7 +262,7 @@ Rule of thumb: **anything not pushed can be rewritten; anything pushed gets a ne
 ## Working with Claude Code
 
 - `.claude/settings.json` denies `git add`, `commit`, `push`, `pull`, `merge`, `rebase`, `reset`, `checkout`, `switch`, `stash`, `tag`, `gh pr create/merge` and similar, and turns off Claude Code's built-in commit instructions and attribution. Claude can still read history (`git status`, `diff`, `log`, `show`).
-- At the end of each task Claude proposes how to split the changes into commits, with the message and the exact `git add` / `git commit` commands. You review the diff, then run them yourself (or adjust them).
+- At the end of each task Claude proposes the commit (Conventional Commit message plus the exact `git add` / `git commit` commands) and the PR title and description. You review the diff, then run them yourself (or adjust them).
 - If Claude sees you're on `main`, it stops and suggests a branch name first.
 - **Use Claude Code locally** (terminal, VS Code or the desktop app) for this repo. Cloud sessions on claude.ai/code work on their own branch and commit and push for you, with Claude as co-author, which is what this workflow avoids.
 - Deny rules match the commands Claude usually writes, not every possible spelling, so they're a guardrail, not a security boundary. Glance at what Claude runs.
