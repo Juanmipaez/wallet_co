@@ -134,11 +134,16 @@ transactions        (account_id, date date,               -- local date in user 
 -- Transfer (#21): two `transfer` rows sharing transfer_group_id, one < 0 out of
 --   the "from" account and one > 0 into the "to" account. Same user, two
 --   different accounts, same date, no category (a transfer is neither expense
---   nor income, so it never counts in totals). Same currency: the legs cancel
---   out (cross-currency in #23, §7). Both legs are written together by the
---   create_transfer / update_transfer DB functions and deleted together by
---   transfer_group_id; a deferred pair check rejects anything else (ADR 0007).
---   transfer_counterpart(tx) returns the other leg (for "Nequi → BBVA").
+--   nor income, so it never counts in totals).
+--   Same currency: the legs cancel out and fx_rate is null on both.
+--   Cross-currency (#23, §7): each leg has its own amount in its own account's
+--   currency and both store the same fx_rate (> 0); fx_rate is set on
+--   nothing else.
+--   Both legs are written together by create_transfer(from, to, amount_out,
+--   amount_in, fx_rate, date, note) / update_transfer(group, …same…) and
+--   deleted together by transfer_group_id; a deferred pair check rejects
+--   anything else (ADR 0007). transfer_counterpart(tx) returns the other leg
+--   (for "Nequi → BBVA", and its amount when editing).
 -- Deleting a category moves its transactions to "Otros gastos"/"Otros ingresos".
 -- An account with transactions can't change currency; a category with
 --   transactions can't change kind.
@@ -282,6 +287,9 @@ For any outflow (expense, outgoing transfer leg) from an account with `currency 
 - Daily fetch: `GET /api/cron/fx` (Vercel Cron, `CRON_SECRET`), 05:10 UTC = 00:10 Bogotá, separate from the engines job (§6.5). Catches up from the last stored day per source (from 2026-01-01 on the first run) and upserts by `(date, quote)`: idempotent.
 - Missing day → use the last known rate. A rate more than **4 days** old is flagged as stale in the UI.
 - Cross-currency transfer = two `transfer` rows sharing `transfer_group_id`; each stores its own `amount_minor` in its account's currency and the implied `fx_rate`. Never derive one leg from the other after the fact.
+  - `fx_rate` = units of the **"to" currency per 1 unit of the "from" currency**, in major units, from the two typed amounts, rounded half-up to the column's 10 decimals (`impliedRate`). Both legs store the same value. Amounts whose rate rounds to 0 or reaches 10¹⁰ are rejected as a typo. Example: 1.000.000 COP → US$ 278,39 stores 0.0002783900.
+  - The form asks for the amount sent (in the "from" currency) and the amount **received** (in the "to" currency). Received is pre-filled by converting at today's stored rate and can be overwritten with what the bank actually credited; with no rate for either currency it starts empty and is required. Quick-add shows the field inline, pre-filled, so a transfer still saves without an extra tap (§8.1).
+  - The UI quotes the rate the way people read it: 1 unit of the stronger currency, ≥ 1 ("1 USD = 3.921,50 COP"), computed from the amounts (`quotedRate`), 2 decimals from 10 up, else 4.
 - Reports and budget convert to base currency **at the transaction date's rate**. Net worth converts at **today's** rate.
 
 ## 8. UX
