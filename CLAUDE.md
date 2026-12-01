@@ -14,7 +14,8 @@ The commit history must be the owner's own work. **You never change git state.**
 - Read-only git is fine: `git status`, `git diff`, `git log`, `git show`, `git branch --show-current`.
 - **Before starting a task**, run `git branch --show-current`. If it prints `main`, stop and suggest a branch name following `docs/GIT_WORKFLOW.md` §4 (e.g. `feat/12-quick-add`) and the command to create it (`git switch -c …`). Wait until the owner confirms.
 - Keep each task's changes within the purpose of the current branch. If something unrelated needs fixing, mention it instead of doing it.
-- **At the end of each task**, propose how to split the changes into small commits. For each: the Conventional Commit message (`type(scope): summary`, scopes in GIT_WORKFLOW §4) and the exact `git add <paths>` and `git commit -m "…"` commands. Order them so each commit builds and passes tests on its own.
+- PRs are **squash merged** (GIT_WORKFLOW §4): each PR becomes one commit on `main`, titled with the PR title.
+- **At the end of each task**, give: the commit (one is enough; Conventional Commit message `type(scope): summary`, scopes in GIT_WORKFLOW §4, with the exact `git add <paths>` and `git commit -m "…"` commands), and the PR title (a valid Conventional Commit, since it becomes the commit on `main`) and description following `.github/pull_request_template.md`. Don't split a task into several commits unless the owner asks.
 - The owner is learning git: the first time you suggest a command that hasn't appeared before in the session, add a one-line explanation of what it does.
 
 ## Stack
@@ -87,7 +88,7 @@ docs/GIT_WORKFLOW.md    # branches, commit messages, PRs, releases
 - For any feature touching money math, the schema, or more than ~3 files: write a short plan first (files, migration, tests) and wait for approval.
 - For finance engine work: write or update the test first, using the fixtures in SPEC §6 (BBVA statement, Nu cajita example). Show the expected vs. actual numbers.
 - Work milestone by milestone (SPEC §4). Don't build roadmap items (SPEC §3.2) unless asked.
-- Before saying a task is done: run `pnpm lint && pnpm typecheck && pnpm test` and report the result. For UI changes, add or update an e2e test in `e2e/` and run `pnpm test:e2e`. Then give the commit plan (see Git above).
+- Before saying a task is done: run `pnpm lint && pnpm typecheck && pnpm test` and report the result. For UI changes, add or update an e2e test in `e2e/` and run `pnpm test:e2e`. Then give the commit and PR (see Git above).
 - When you learn a bank-specific behavior (e.g., how a bank computes installments), add it to SPEC §6 with the evidence, not just to the code.
 - When a choice changes the architecture (new dependency or service, a schema pattern, a spec rule reversed), draft an ADR in `docs/adr/` with the template in `docs/adr/README.md` and add it to the index.
 - When a task is meant to close a GitHub issue, say which one so the owner can write `Closes #N` in the PR.
