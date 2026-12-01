@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { todayInTimeZone } from "@/lib/dates";
 import { D } from "@/lib/finance/decimal";
@@ -7,6 +7,7 @@ import { formatMoney, minor } from "@/lib/finance/money";
 import { formatRateDate } from "@/lib/fx/notes";
 import { format } from "@/lib/i18n";
 
+import { createAccount } from "./helpers/accounts";
 import { ensureCopRate } from "./helpers/fx";
 import { m } from "./helpers/messages";
 import { signUpAndOnboard } from "./helpers/sign-up";
@@ -15,17 +16,6 @@ const a = m.accounts;
 
 // Its own user: the shared one's total changes while other tests add expenses.
 test.use({ storageState: { cookies: [], origins: [] } });
-
-async function createAccount(page: Page, name: string, currency: string, balance: string) {
-  await page.goto("/accounts/new");
-  await page.getByLabel(a.form.name).fill(name);
-  await page.getByText(a.types.cash, { exact: true }).click();
-  await page.getByText(currency, { exact: true }).click();
-  await page.getByLabel(a.form.balance).fill(balance);
-  await page.getByRole("button", { name: a.form.save }).click();
-  await page.waitForURL((url) => url.pathname === "/accounts");
-  await expect(page.getByText(name)).toBeVisible();
-}
 
 test("the accounts total converts a USD account at today's rate", async ({ page, request }) => {
   const today = todayInTimeZone(new Date(), "America/Bogota");
