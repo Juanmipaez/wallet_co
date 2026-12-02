@@ -5,6 +5,8 @@ import { useState, useTransition } from "react";
 
 import { createAccount, updateAccount } from "@/app/(app)/accounts/actions";
 import { AccountTypeIcon } from "@/components/accounts/account-type-icon";
+import { CardSettingsFields } from "@/components/accounts/card-settings-fields";
+import { InterestSettingsFields } from "@/components/accounts/interest-settings-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,8 +16,10 @@ import {
   ACCOUNT_NAME_MAX_LENGTH,
   parseAccountForm,
   type AccountErrorKey,
+  type EngineFormValues,
 } from "@/lib/accounts/schemas";
 import { ACCOUNT_TYPES, isDebtType, type AccountType } from "@/lib/finance/accounts";
+import { engineKindOf } from "@/lib/finance/engine-settings";
 import { formatMoney } from "@/lib/finance/money";
 import type { Messages } from "@/lib/i18n";
 
@@ -27,6 +31,8 @@ export type AccountFormDefaults = {
   amount: string;
   openingDate: string;
   color: (typeof ACCOUNT_COLORS)[number];
+  /** Every engine's fields; only the chosen type's are saved. */
+  engine: EngineFormValues;
 };
 
 export function AccountForm({
@@ -48,6 +54,9 @@ export function AccountForm({
 
   const set = <K extends keyof AccountFormDefaults>(key: K, value: AccountFormDefaults[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
+  const setEngine = <K extends keyof EngineFormValues>(key: K, value: EngineFormValues[K]) =>
+    setValues((current) => ({ ...current, engine: { ...current.engine, [key]: value } }));
+  const engineKind = engineKindOf(values.type);
 
   // Live preview of what the typed amount means ("25k" → $ 25.000).
   const preview = parseAccountForm({ ...values, name: values.name || "-" });
@@ -168,6 +177,18 @@ export function AccountForm({
           ))}
         </div>
       </fieldset>
+
+      {engineKind === "interest" ? (
+        <InterestSettingsFields values={values.engine} onChange={setEngine} messages={f.interest} />
+      ) : null}
+      {engineKind === "card" ? (
+        <CardSettingsFields
+          values={values.engine}
+          onChange={setEngine}
+          error={error}
+          messages={f.card}
+        />
+      ) : null}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium">{f.color}</legend>

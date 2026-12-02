@@ -30,7 +30,7 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 | Categories | User-defined, kind `income` or `expense`, two levels (parent → child). Icon + color. Seeded defaults. |
 | Labels | Free-form, many per transaction. Filter and report by label. |
 | Quick-add | Number pad first, category chips by frequency, default account = last used, ≤ 3 taps (§8.1). |
-| Savings engine | Daily interest from E.A. rate with configurable day-count, payout frequency, rounding, withholding, rate history (§6.2). |
+| Savings engine | Daily interest from the E.A. rate, posted daily, with configurable day count and rate history (§6.2). |
 | Credit card engine | Statement day, due day, rate history, per-purchase installments, interest from purchase date to statement date, statement projection, "interest leak" alert (§6.3). |
 | GMF (4×1000) | Per-account `gmf_exempt` flag; auto-generated fee on outflows from non-exempt COP accounts (§6.4). |
 | Other types | Loan, CDT, investment, cash, other → **manual-balance** accounts in v1 (balance changes via transactions and reconcile only). |
@@ -44,7 +44,7 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 
 ### 3.2 Explicitly out of v1 (roadmap)
 
-- **v2:** recurring/planned transactions; loan amortization engine; CDT engine; envelope rollover & savings goals; CSV/XLSX statement import with dedupe; Apple Pay Shortcut endpoint (`POST /api/quick-add` with personal token); natural-language quick-add (`25k almuerzo nequi`); push notifications (due dates, budget alerts); offline queue for quick-add; card late-payment (mora) interest; Sign in with Apple.
+- **v2:** recurring/planned transactions; loan amortization engine; CDT engine; envelope rollover & savings goals; CSV/XLSX statement import with dedupe; Apple Pay Shortcut endpoint (`POST /api/quick-add` with personal token); natural-language quick-add (`25k almuerzo nequi`); push notifications (due dates, budget alerts); offline queue for quick-add; card late-payment (mora) interest; Sign in with Apple; savings monthly payout, per-day rounding and interest withholding (retención en la fuente); French-method card installments; lazy engine catch-up when an account is opened. *(The last three were cut from M2 on 2026-12-02: none of the owner's products need them yet.)*
 - **v3:** bank-alert email parsing; shared groups & bill splitting; investments price feeds; MCP server / public API; bank sync via aggregator (Belvo) behind a provider interface; native app (Expo) reusing `src/lib/finance`.
 
 ## 4. Milestones
@@ -88,11 +88,19 @@ accounts            (name, type account_type, currency char(3), institution text
                      opening_balance_minor bigint, opening_date date,
                      gmf_exempt bool default true,
                      last_reconciled_at timestamptz null,
-                     engine_settings jsonb not null default '{}')   -- validated by zod per type
+                     engine_settings jsonb not null default '{}')   -- validated by zod per type (§5.3)
+-- engine_settings (#35): written by the user through the account form (zod in
+--   the server action); the database only checks it's a JSON object. Accounts
+--   from before M2 hold '{}', which reads as "interest off" / "card not set up".
 -- account_type: cash | savings | checking | wallet | credit_card | loan | cdt | investment | other
 
 account_rates       (account_id, rate_ea numeric(12,8), effective_from date)  -- rate history
                      unique (account_id, effective_from)
+-- As built (#35): rate_ea between 0 and 1 (0–100 % E.A.); a guard trigger checks
+--   the account is the user's. A rate change is a new row; saving a rate on a
+--   date that already has one replaces it (upsert). Rows go with their account.
+--   Managed on the account's page: shown for cards, and for savings, checking
+--   and wallets once interest is on.
 
 categories          (name, kind ('income'|'expense'), parent_id null, icon, color,
                      is_fixed bool default false,   -- fixed vs flexible (safe-to-spend)
@@ -171,7 +179,6 @@ transaction_labels  (transaction_id, label_id)  pk(transaction_id, label_id)
 
 card_purchases      (transaction_id pk, installments int,           -- 1..48
                      rate_ea_at_purchase numeric(12,8),
-                     method ('fixed_principal'|'french') default 'fixed_principal',
                      is_international bool default false)
 
 expected_income     (date date, amount_minor bigint, currency, account_id null,
@@ -198,26 +205,27 @@ institution_presets (code pk, name, country, color, logo_url, defaults jsonb)  -
 
 ```ts
 savings | checking | wallet: {
-  interest_enabled: boolean
+  interest_enabled: boolean       // default false
   day_count: 365 | 360            // default 365
-  payout: 'daily' | 'monthly'     // Nu cajitas = daily
-  payout_day?: number             // 1..31, when payout = 'monthly'
-  rounding: 'per_posting' | 'per_day'
-  withholding_rate?: number       // retención en la fuente on interest, e.g. 0.07; default 0
 }
 
 credit_card: {
-  credit_limit_minor: number
-  statement_day: number           // día de corte, e.g. 30 (clamp to month end)
-  due_day: number                 // fecha límite, e.g. 15 (next month)
-  default_installments: number    // BBVA default seen: 12
-  default_installments_international?: number  // BBVA: 36
-  installment_method: 'fixed_principal' | 'french'   // TODO verify per bank
+  statement_day: number           // día de corte, 1..31, e.g. 30 (clamp to month end)
+  due_day: number                 // fecha límite, 1..31, e.g. 15 (next month)
+  credit_limit_minor?: string     // minor units as a string, never a JSON number
+  default_installments: number    // 1..48, default 1; BBVA default seen: 12
+  default_installments_international?: number  // 1..48; BBVA: 36
   interest_day_count: 365 | 360   // default 365
   interest_count_inclusive: boolean // default true (see §6.3 fixture)
-  card_last4?: string             // display only, 4 digits max
+  card_last4?: string             // display only, exactly 4 digits
 }
+
+cash | loan | cdt | investment | other: {}
 ```
+
+- Schemas and parsers: `src/lib/finance/engine-settings.ts`. Unknown keys are dropped; invalid interest settings read as the defaults (interest off) and invalid card settings as "not set up", so the engines never post from bad JSON.
+- A card needs only the two days; the account form requires them. Changing an account's type saves the new type's settings (the old ones are dropped).
+- Money and rates in this JSON are strings, never numbers (§5.1).
 
 ## 6. Finance engine (`src/lib/finance`)
 
@@ -229,7 +237,9 @@ Effective annual (E.A.) to periodic:
 
 $$i_d = (1 + \text{EA})^{1/B} - 1 \qquad i_m = (1 + \text{EA})^{1/12} - 1$$
 
-where $B$ is the account's day count (365 or 360). Colombian statements also quote **M.V.** (mensual vencida), the monthly nominal rate: $\text{EA} = (1 + i_{MV})^{12} - 1$. Provide `eaToDaily`, `eaToMonthly`, `mvToEa`, `eaToMv`.
+where $B$ is the account's day count (365 or 360). Colombian statements also quote **M.V.** (mensual vencida), the monthly nominal rate: $\text{EA} = (1 + i_{MV})^{12} - 1$. Provide `eaToDaily`, `eaToMonthly`, `mvToEa`, `eaToMv` (`src/lib/finance/rates.ts`). Since M.V. is the monthly periodic rate, `eaToMv` = `eaToMonthly` (BBVA: 29,21 % E.A. = 2,16 % M.V.).
+
+As built (#35): the user types a rate as E.A. or M.V. (`9,35` or `9.35`, up to 6 decimals); it's stored as E.A. with 8 decimals, so an M.V. rate is converted and rounded half-up. Above 100 % E.A. is rejected as a typo. The account page shows the current rate in both bases.
 
 ### 6.2 Savings interest
 
@@ -237,9 +247,7 @@ For each local day $t$ with end-of-day balance $S_t > 0$ and rate $\text{EA}_t$ 
 
 $$I_t = S_t \cdot i_d(\text{EA}_t)$$
 
-- `payout = 'daily'`: post `interest` transaction each day, amount rounded per `rounding`; the next day's balance includes it (daily compounding).
-- `payout = 'monthly'`: accrue unrounded $\sum I_t$ and post once on `payout_day`.
-- If `withholding_rate > 0`: post a linked `fee` transaction of $-\text{round}(I \cdot w)$ with `parent_tx_id` = the interest row.
+- Post an `interest` transaction each day; the next day's balance includes it (daily compounding). This is how Nu cajitas pay.
 - Rounding: half-up to the currency's minor unit. Keep the unrounded remainder per account so drift doesn't accumulate (`engine_key = interest:YYYY-MM-DD`).
 
 **Example (test fixture):** 2.000.000 COP at 9,35 % E.A., B = 365 → $i_d \approx 0.00024492$ → ≈ **489,83 COP/day**.
@@ -255,7 +263,7 @@ Cycle: purchases dated in $(\text{prev\_statement}, \text{statement}]$ belong to
 
 $$I_{\text{cycle}} = \sum_p P_p \cdot i_d(\text{EA}_p) \cdot d_p, \qquad d_p = (\text{statement} - \text{purchase}) + [\text{inclusive}]$$
 
-- From the next cycle, installment $k$ is billed. `fixed_principal`: principal $P/n$ plus interest on the remaining principal for the cycle's days. `french`: $C = P\dfrac{i_m}{1-(1+i_m)^{-n}}$. **Which one BBVA uses is unverified** — keep it configurable and add a fixture once a statement with `01 DE 12` lines exists.
+- From the next cycle, installment $k$ is billed. v1 bills **fixed principal**: principal $P/n$ plus interest on the remaining principal for the cycle's days. **Unverified for BBVA**: add a fixture once a statement with `01 DE 12` lines exists. If a bank turns out to use the French method ($C = P\dfrac{i_m}{1-(1+i_m)^{-n}}$), it comes back as a setting (roadmap, §3.2).
 
 **Statement projection:**
 - `pago_total` = all outstanding principal + cycle interest + fees.
@@ -278,7 +286,6 @@ For any outflow (expense, outgoing transfer leg) from an account with `currency 
 
 - `POST /api/cron/engines` (protected by `CRON_SECRET`), scheduled daily at 00:10 America/Bogota (05:10 UTC) via Vercel Cron.
 - For each account with an engine: compute all missing periods since the last engine row up to yesterday (catch-up), upsert by `engine_key`. **Idempotent** — running twice changes nothing.
-- Same function also runs lazily when a user opens an account whose engine is behind.
 
 ## 7. Multi-currency
 

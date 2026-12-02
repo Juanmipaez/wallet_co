@@ -1,7 +1,7 @@
 import { AccountForm } from "@/components/accounts/account-form";
 import { ArchiveAccountButton } from "@/components/accounts/archive-account-button";
 import { DEFAULT_CURRENCY, SUPPORTED_CURRENCIES } from "@/config/app";
-import { ACCOUNT_COLORS } from "@/lib/accounts/schemas";
+import { ACCOUNT_COLORS, engineFormValues } from "@/lib/accounts/schemas";
 import { getAccount } from "@/lib/db/accounts";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { openingBalanceToInput } from "@/lib/finance/accounts";
@@ -44,6 +44,7 @@ export async function EditAccountLoader({
           ),
           openingDate: account.openingDate,
           color: ACCOUNT_COLORS.find((color) => color === account.color) ?? ACCOUNT_COLORS[0],
+          engine: engineFormValues(account.type, account.engineSettings, account.currency),
         }}
       />
       <ArchiveAccountButton
