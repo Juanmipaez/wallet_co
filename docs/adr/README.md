@@ -12,6 +12,7 @@ Short documents that record an important technical decision, why it was made, an
 | [0006](0006-gmail-smtp-for-auth-email.md) | Gmail SMTP for sign-in emails | Accepted |
 | [0007](0007-db-functions-for-multi-row-writes.md) | Postgres functions for writes that must touch several rows at once | Proposed |
 | [0008](0008-fx-rate-sources-and-daily-fetch.md) | Exchange-rate sources (TRM + ECB) and the daily fetch job | Proposed |
+| [0009](0009-triggers-for-engine-rows-tied-to-a-transaction.md) | Database triggers for engine rows tied to one user transaction | Proposed |
 
 ## Template
 

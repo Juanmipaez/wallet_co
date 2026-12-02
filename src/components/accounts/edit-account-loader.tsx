@@ -45,6 +45,7 @@ export async function EditAccountLoader({
           openingDate: account.openingDate,
           color: ACCOUNT_COLORS.find((color) => color === account.color) ?? ACCOUNT_COLORS[0],
           engine: engineFormValues(account.type, account.engineSettings, account.currency),
+          paysGmf: !account.gmfExempt,
         }}
       />
       <ArchiveAccountButton

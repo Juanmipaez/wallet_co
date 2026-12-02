@@ -23,7 +23,7 @@ export async function createAccount(
 ): Promise<ActionResult<never, AccountErrorKey>> {
   const parsed = parseAccountForm(input);
   if (!parsed.ok) return parsed;
-  const { name, type, currency, openingBalance, openingDate, color, engineSettings } =
+  const { name, type, currency, openingBalance, openingDate, color, engineSettings, gmfExempt } =
     parsed.data;
 
   const supabase = await createClient();
@@ -36,6 +36,7 @@ export async function createAccount(
     opening_balance_minor: dbBigint(openingBalance),
     opening_date: openingDate,
     engine_settings: engineSettings,
+    gmf_exempt: gmfExempt,
   });
   if (error) return { ok: false, error: "generic" };
 
@@ -49,7 +50,7 @@ export async function updateAccount(
   if (!z.uuid().safeParse(id).success) return { ok: false, error: "notFound" };
   const parsed = parseAccountForm(input);
   if (!parsed.ok) return parsed;
-  const { name, type, currency, openingBalance, openingDate, color, engineSettings } =
+  const { name, type, currency, openingBalance, openingDate, color, engineSettings, gmfExempt } =
     parsed.data;
 
   const supabase = await createClient();
@@ -64,6 +65,8 @@ export async function updateAccount(
       opening_date: openingDate,
       // Only the chosen type's settings: changing the type resets them.
       engine_settings: engineSettings,
+      // Changing the flag applies from then on; existing fees stay (SPEC §6.4).
+      gmf_exempt: gmfExempt,
     })
     .eq("id", id)
     .select("id");

@@ -17,6 +17,7 @@ import {
   type CardSettings,
   type InterestSettings,
 } from "@/lib/finance/engine-settings";
+import { gmfCanApply } from "@/lib/finance/gmf";
 import { formatAmountInput, minor, parseAmount, toMinor, type Minor } from "@/lib/finance/money";
 import { mvToEa, parsePercent } from "@/lib/finance/rates";
 import type { Messages } from "@/lib/i18n";
@@ -185,6 +186,8 @@ const accountFormSchema = z.object({
   openingDate: z.string(),
   color: z.enum(ACCOUNT_COLORS),
   engine: engineFormSchema,
+  /** "Esta cuenta cobra el 4×1000": the opposite of gmf_exempt. */
+  paysGmf: z.boolean(),
 });
 
 export type AccountFormInput = z.input<typeof accountFormSchema>;
@@ -198,6 +201,8 @@ export type AccountFormData = {
   openingDate: string;
   color: (typeof ACCOUNT_COLORS)[number];
   engineSettings: EngineSettingsJson;
+  /** True unless the account can pay GMF (COP savings, checking, wallet) and the user said it does. */
+  gmfExempt: boolean;
 };
 
 /** Validates the account form and turns the typed amount into a signed balance. */
@@ -209,7 +214,7 @@ export function parseAccountForm(
     const nameFailed = parsed.error.issues.some((issue) => issue.path[0] === "name");
     return { ok: false, error: nameFailed ? "invalidName" : "generic" };
   }
-  const { name, type, currency, amount, openingDate, color, engine } = parsed.data;
+  const { name, type, currency, amount, openingDate, color, engine, paysGmf } = parsed.data;
 
   // A leading "-" is allowed here (unlike quick-add): an overdrawn account, or a
   // card the bank owes you money on, starts on the "wrong" side of zero.
@@ -233,6 +238,7 @@ export function parseAccountForm(
       openingDate,
       color,
       engineSettings: engineSettings.data,
+      gmfExempt: !(paysGmf && gmfCanApply(type, currency)),
     },
   };
 }

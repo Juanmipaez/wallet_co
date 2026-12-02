@@ -107,6 +107,12 @@ export const en = {
       archive: "Archive account",
       unarchive: "Restore account",
       archiveHint: "Archived accounts don't count in the total. Nothing is deleted.",
+      gmf: {
+        title: "4×1000",
+        pays: "This account charges the 4×1000",
+        paysHint: "The app adds the 4×1000 tax to every expense or transfer out of this account.",
+        exemptHint: "Tick it unless this is your exempt account. The app doesn't track the exemption's monthly cap.",
+      },
       interest: {
         title: "Interest",
         enabled: "This account pays interest",
@@ -246,6 +252,7 @@ export const en = {
     yesterday: "Yesterday",
     uncategorized: "Uncategorized",
     transferTitle: "{from} → {to}",
+    gmfFee: "4×1000 {amount}",
     limitNote: "Showing the latest {count} transactions.",
     filterByLabel: "Filter by label",
     filterAll: "All",

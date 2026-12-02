@@ -20,6 +20,7 @@ export async function NewAccountLoader({ messages }: { messages: Messages["accou
         openingDate: todayInTimeZone(new Date(), prefs.timezone),
         color: ACCOUNT_COLORS[0],
         engine: ENGINE_FORM_DEFAULTS,
+        paysGmf: false,
       }}
     />
   );

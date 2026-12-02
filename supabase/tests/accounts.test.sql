@@ -79,9 +79,9 @@ select lives_ok(
 );
 
 select throws_ok(
-  $$ update public.accounts set gmf_exempt = false $$,
+  $$ update public.accounts set last_reconciled_at = now() $$,
   '42501', null,
-  'a user cannot change engine-owned columns (gmf_exempt)'
+  'a user cannot change server-owned columns (last_reconciled_at)'
 );
 
 select throws_ok(

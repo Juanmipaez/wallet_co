@@ -106,6 +106,12 @@ export const esCO = {
       archive: "Archivar cuenta",
       unarchive: "Restaurar cuenta",
       archiveHint: "Las cuentas archivadas no suman en el total. No se borra nada.",
+      gmf: {
+        title: "4×1000",
+        pays: "Esta cuenta cobra el 4×1000",
+        paysHint: "La app suma el 4×1000 a cada gasto o transferencia que sale de esta cuenta.",
+        exemptHint: "Márcala si no es tu cuenta exenta. La app no controla el tope mensual de la exención.",
+      },
       interest: {
         title: "Intereses",
         enabled: "Esta cuenta paga intereses",
@@ -245,6 +251,7 @@ export const esCO = {
     yesterday: "Ayer",
     uncategorized: "Sin categoría",
     transferTitle: "{from} → {to}",
+    gmfFee: "4×1000 {amount}",
     limitNote: "Mostrando los últimos {count} movimientos.",
     filterByLabel: "Filtrar por etiqueta",
     filterAll: "Todos",

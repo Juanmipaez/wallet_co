@@ -163,6 +163,7 @@ account_balances    VIEW (account_id, balance_minor text)   -- security_invoker
 category_usage      VIEW (category_id, use_count int, last_account_id)  -- security_invoker
                      -- use_count: transactions in the last 90 days (quick-add chip order)
                      -- last_account_id: account of the latest transaction (date, created_at)
+                     -- Both ignore engine rows (#36): fees aren't the user's choices.
 
 transaction_labels  (transaction_id, label_id)  pk(transaction_id, label_id)
                      -- plus user_id (RLS) and created_at; no id/updated_at:
@@ -281,6 +282,15 @@ $$I_{\text{cycle}} = \sum_p P_p \cdot i_d(\text{EA}_p) \cdot d_p, \qquad d_p = (
 ### 6.4 GMF (4×1000)
 
 For any outflow (expense, outgoing transfer leg) from an account with `currency = 'COP'` and `gmf_exempt = false`, post a linked `fee` of $-\lceil 0.004 \cdot |A| \rceil$ minor units, `parent_tx_id` = outflow, `engine_key = gmf:<tx_id>`. Deleting/editing the outflow updates or deletes the fee. v1 ignores the exempt-account monthly threshold; note it in the UI.
+
+As built (#36, ADR 0009):
+- The trigger `transactions_gmf` writes the fee in the same database transaction as the outflow, so the balance is right at once: a 100.000 COP expense lowers it by 100.400. The rule is mirrored in `src/lib/finance/gmf.ts` (`gmfFee`, `appliesGmf`) with the same fixtures.
+- Fee: same account and date as the outflow, system category `interest_fees`. Rounding up to the centavo is **unverified** (banks may round to whole pesos): change both places, with a statement as evidence, if a real one disagrees.
+- Applies to `expense` rows and the outgoing leg of a transfer (including the COP leg of a cross-currency one). Never to income, adjustments or engine rows.
+- Only COP savings, checking and wallets can be non-exempt (a check constraint); the account form offers "Esta cuenta cobra el 4×1000" only for them and saves every other account as exempt.
+- Recomputed only when the outflow's amount, account, kind or date changes, using the account's flag at that moment: changing `gmf_exempt` applies from then on (existing fees stay, no backfill), and editing just the note of an old outflow never adds a fee.
+- Deleting the outflow deletes the fee (`parent_tx_id … on delete cascade`); users can't edit or delete a fee directly.
+- Lists show the fee under its outflow ("4×1000 −$ 400"), through the `gmf_fee` computed relationship; rows with a `parent_tx_id` aren't listed on their own.
 
 ### 6.5 Posting job
 
