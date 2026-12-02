@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { ACCOUNT_COLORS, parseAccountForm } from "@/lib/accounts/schemas";
+import {
+  ACCOUNT_COLORS,
+  ENGINE_FORM_DEFAULTS,
+  engineFormValues,
+  parseAccountForm,
+  parseRateForm,
+} from "@/lib/accounts/schemas";
 
 const valid = {
   name: "  Nu  ",
@@ -9,6 +15,14 @@ const valid = {
   amount: "2.000.000",
   openingDate: "2026-11-20",
   color: ACCOUNT_COLORS[0],
+  engine: ENGINE_FORM_DEFAULTS,
+};
+
+const card = {
+  ...valid,
+  type: "credit_card",
+  amount: "0",
+  engine: { ...ENGINE_FORM_DEFAULTS, statementDay: "30", dueDay: "15" },
 };
 
 describe("parseAccountForm", () => {
@@ -22,12 +36,13 @@ describe("parseAccountForm", () => {
         openingBalance: 200_000_000n, // 2.000.000 COP in minor units
         openingDate: "2026-11-20",
         color: ACCOUNT_COLORS[0],
+        engineSettings: { interest_enabled: false, day_count: 365 },
       },
     });
   });
 
   it("stores what you owe on a credit card as a negative balance", () => {
-    const result = parseAccountForm({ ...valid, type: "credit_card", amount: "561.905" });
+    const result = parseAccountForm({ ...card, amount: "561.905" });
     expect(result.ok && result.data.openingBalance).toBe(-56_190_500n);
   });
 
@@ -40,7 +55,7 @@ describe("parseAccountForm", () => {
     const overdrawn = parseAccountForm({ ...valid, amount: "-5.000" });
     expect(overdrawn.ok && overdrawn.data.openingBalance).toBe(-500_000n);
     // A card where the bank owes you 10.000: "you owe -10.000" → balance +10.000
-    const overpaid = parseAccountForm({ ...valid, type: "credit_card", amount: "-10.000" });
+    const overpaid = parseAccountForm({ ...card, amount: "-10.000" });
     expect(overpaid.ok && overpaid.data.openingBalance).toBe(1_000_000n);
   });
 
@@ -60,5 +75,173 @@ describe("parseAccountForm", () => {
     [{ color: "#000000" }, "generic"],
   ] as const)("rejects %j with %s", (override, error) => {
     expect(parseAccountForm({ ...valid, ...override })).toEqual({ ok: false, error });
+  });
+});
+
+describe("parseAccountForm engine settings", () => {
+  it("saves interest settings for savings, checking and wallets", () => {
+    const result = parseAccountForm({
+      ...valid,
+      type: "wallet",
+      engine: { ...ENGINE_FORM_DEFAULTS, interestEnabled: true, dayCount: "360" },
+    });
+    expect(result.ok && result.data.engineSettings).toEqual({
+      interest_enabled: true,
+      day_count: 360,
+    });
+  });
+
+  it("saves a card with only the statement and due days", () => {
+    const result = parseAccountForm(card);
+    expect(result.ok && result.data.engineSettings).toEqual({
+      statement_day: 30,
+      due_day: 15,
+      default_installments: 1,
+      interest_day_count: 365,
+      interest_count_inclusive: true,
+    });
+  });
+
+  it("saves every card field, with the limit as a string of minor units", () => {
+    const result = parseAccountForm({
+      ...card,
+      engine: {
+        ...card.engine,
+        creditLimit: "5m",
+        defaultInstallments: "12",
+        defaultInstallmentsInternational: "36",
+        interestDayCount: "360",
+        interestCountInclusive: false,
+        cardLast4: " 1234 ",
+      },
+    });
+    expect(result.ok && result.data.engineSettings).toEqual({
+      statement_day: 30,
+      due_day: 15,
+      credit_limit_minor: "500000000",
+      default_installments: 12,
+      default_installments_international: 36,
+      interest_day_count: 360,
+      interest_count_inclusive: false,
+      card_last4: "1234",
+    });
+  });
+
+  it("saves {} for manual-balance types, whatever the form held", () => {
+    const result = parseAccountForm({ ...card, type: "cash" });
+    expect(result.ok && result.data.engineSettings).toEqual({});
+  });
+
+  it("ignores the other type's fields (changing the type resets the settings)", () => {
+    const result = parseAccountForm({
+      ...card,
+      engine: { ...card.engine, interestEnabled: true },
+    });
+    expect(result.ok && "interest_enabled" in result.data.engineSettings).toBe(false);
+  });
+
+  it.each([
+    [{ statementDay: "" }, "invalidStatementDay"],
+    [{ statementDay: "0" }, "invalidStatementDay"],
+    [{ statementDay: "32" }, "invalidStatementDay"],
+    [{ dueDay: "15,5" }, "invalidDueDay"],
+    [{ creditLimit: "abc" }, "invalidCreditLimit"],
+    [{ defaultInstallments: "0" }, "invalidInstallments"],
+    [{ defaultInstallments: "" }, "invalidInstallments"],
+    [{ defaultInstallmentsInternational: "49" }, "invalidInstallments"],
+    [{ cardLast4: "123" }, "invalidLast4"],
+    [{ cardLast4: "4111111111111111" }, "invalidLast4"],
+  ] as const)("rejects card fields %j with %s", (override, error) => {
+    expect(parseAccountForm({ ...card, engine: { ...card.engine, ...override } })).toEqual({
+      ok: false,
+      error,
+    });
+  });
+});
+
+describe("engineFormValues", () => {
+  it("fills the form from stored card settings", () => {
+    const stored = {
+      statement_day: 30,
+      due_day: 15,
+      credit_limit_minor: "500000000",
+      default_installments: 12,
+      interest_day_count: 360,
+      interest_count_inclusive: false,
+      card_last4: "1234",
+    };
+    expect(engineFormValues("credit_card", stored, "COP")).toEqual({
+      ...ENGINE_FORM_DEFAULTS,
+      statementDay: "30",
+      dueDay: "15",
+      creditLimit: "5.000.000",
+      defaultInstallments: "12",
+      interestDayCount: "360",
+      interestCountInclusive: false,
+      cardLast4: "1234",
+    });
+  });
+
+  it("fills the form from stored interest settings", () => {
+    expect(engineFormValues("savings", { interest_enabled: true, day_count: 360 }, "COP")).toEqual({
+      ...ENGINE_FORM_DEFAULTS,
+      interestEnabled: true,
+      dayCount: "360",
+    });
+  });
+
+  it("gives the defaults for an unconfigured account", () => {
+    expect(engineFormValues("credit_card", {}, "COP")).toEqual(ENGINE_FORM_DEFAULTS);
+    expect(engineFormValues("cash", {}, "COP")).toEqual(ENGINE_FORM_DEFAULTS);
+  });
+
+  it("round-trips through parseAccountForm", () => {
+    const parsed = parseAccountForm({
+      ...card,
+      engine: { ...card.engine, creditLimit: "2,5m", cardLast4: "9876" },
+    });
+    if (!parsed.ok) throw new Error(parsed.error);
+    const again = parseAccountForm({
+      ...card,
+      engine: engineFormValues("credit_card", parsed.data.engineSettings, "COP"),
+    });
+    expect(again.ok && again.data.engineSettings).toEqual(parsed.data.engineSettings);
+  });
+});
+
+describe("parseRateForm", () => {
+  it("stores an E.A. rate as a fraction with 8 decimals", () => {
+    expect(parseRateForm({ rate: "9,35", basis: "ea", effectiveFrom: "2026-11-01" })).toEqual({
+      ok: true,
+      data: { rateEa: "0.09350000", effectiveFrom: "2026-11-01" },
+    });
+  });
+
+  it("converts an M.V. rate to E.A. (2,16 % M.V. → 29,23 % E.A.)", () => {
+    // 1.0216^12 − 1 = 0.29232162…
+    expect(parseRateForm({ rate: "2,16", basis: "mv", effectiveFrom: "2026-11-01" })).toEqual({
+      ok: true,
+      data: { rateEa: "0.29232162", effectiveFrom: "2026-11-01" },
+    });
+  });
+
+  it("allows 0 % (the bank stopped paying interest)", () => {
+    const result = parseRateForm({ rate: "0", basis: "ea", effectiveFrom: "2026-11-01" });
+    expect(result.ok && result.data.rateEa).toBe("0.00000000");
+  });
+
+  it.each([
+    [{ rate: "" }, "invalidRate"],
+    [{ rate: "-3" }, "invalidRate"],
+    [{ rate: "abc" }, "invalidRate"],
+    [{ rate: "100,01" }, "invalidRate"],
+    // 6 % M.V. is ≈ 101 % E.A.: over the limit once converted.
+    [{ rate: "6", basis: "mv" }, "invalidRate"],
+    [{ effectiveFrom: "2026-02-30" }, "invalidDate"],
+    [{ basis: "nmv" }, "generic"],
+  ] as const)("rejects %j with %s", (override, error) => {
+    expect(
+      parseRateForm({ rate: "9,35", basis: "ea", effectiveFrom: "2026-11-01", ...override }),
+    ).toEqual({ ok: false, error });
   });
 });

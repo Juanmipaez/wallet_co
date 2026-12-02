@@ -5,7 +5,33 @@ export type Database = {
   
   "public": {
           Tables: {
-            "accounts": {
+            "account_rates": {
+                  Row: {
+                    "account_id": string,"created_at": string,"effective_from": string,"id": string,"rate_ea": number,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"created_at"?: string,"effective_from": string,"id"?: string,"rate_ea": number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "account_id"?: string,"created_at"?: string,"effective_from"?: string,"id"?: string,"rate_ea"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "account_rates_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "account_rates_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "accounts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"accounts": {
                   Row: {
                     "archived_at": string | null,"color": string | null,"created_at": string,"currency": string,"engine_settings": NonNullable<Json>,"gmf_exempt": boolean,"icon": string | null,"id": string,"institution": string | null,"last_reconciled_at": string | null,"name": string,"opening_balance_minor": number,"opening_date": string,"preset_code": string | null,"sort_order": number,"type": Database["public"]['Enums']["account_type"],"updated_at": string,"user_id": string
                   }

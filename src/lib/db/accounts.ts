@@ -15,9 +15,12 @@ export type Account = {
   openingDate: string;
   /** Opening balance + sum of transactions, from the account_balances view. Never stored. */
   balance: Minor;
+  /** Raw `engine_settings` JSON: read it with the parsers in `lib/finance/engine-settings`. */
+  engineSettings: unknown;
 };
 
-const COLUMNS = "id, name, type, currency, color, archived_at, opening_balance_minor, opening_date";
+const COLUMNS =
+  "id, name, type, currency, color, archived_at, opening_balance_minor, opening_date, engine_settings";
 
 type AccountRow = {
   id: string;
@@ -28,6 +31,7 @@ type AccountRow = {
   archived_at: string | null;
   opening_balance_minor: number | string;
   opening_date: string;
+  engine_settings: unknown;
 };
 
 function toAccount(row: AccountRow, balances: ReadonlyMap<string, Minor>): Account {
@@ -42,6 +46,7 @@ function toAccount(row: AccountRow, balances: ReadonlyMap<string, Minor>): Accou
     openingBalance,
     openingDate: row.opening_date,
     balance: balances.get(row.id) ?? openingBalance,
+    engineSettings: row.engine_settings,
   };
 }
 

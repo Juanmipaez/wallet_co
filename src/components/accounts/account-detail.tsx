@@ -1,16 +1,23 @@
 import { PencilIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 
+import { AccountRates } from "@/components/accounts/account-rates";
 import { AccountTypeIcon } from "@/components/accounts/account-type-icon";
 import { BackLink } from "@/components/shell/back-link";
 import { TransactionDayList } from "@/components/transactions/transaction-day-list";
 import { buttonVariants } from "@/components/ui/button";
 import { todayInTimeZone } from "@/lib/dates";
+import { listAccountRates } from "@/lib/db/account-rates";
 import { getAccount } from "@/lib/db/accounts";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { listTransactions } from "@/lib/db/transactions";
+import {
+  engineKindOf,
+  parseCardSettings,
+  parseInterestSettings,
+} from "@/lib/finance/engine-settings";
 import { formatMoney } from "@/lib/finance/money";
-import type { Messages } from "@/lib/i18n";
+import { format, type Messages } from "@/lib/i18n";
 
 /**
  * One account: derived balance, actions, and its transactions by day.
@@ -38,9 +45,20 @@ export async function AccountDetail({
     );
   }
 
-  const { transactions, hasMore } = await listTransactions({ accountId: account.id });
+  const engineKind = engineKindOf(account.type);
+  const card = engineKind === "card" ? parseCardSettings(account.engineSettings) : null;
+  // Cards always have a rate (installment interest); other accounts once interest is on.
+  const showRates =
+    engineKind === "card" ||
+    (engineKind === "interest" && parseInterestSettings(account.engineSettings).interest_enabled);
+
+  const [{ transactions, hasMore }, rates] = await Promise.all([
+    listTransactions({ accountId: account.id }),
+    showRates ? listAccountRates(account.id) : Promise.resolve([]),
+  ]);
   const negative = account.balance < 0n;
   const returnTo = `/accounts/${account.id}`;
+  const today = todayInTimeZone(new Date(), prefs.timezone);
 
   return (
     <div className="flex flex-col gap-6 py-6">
@@ -61,6 +79,7 @@ export async function AccountDetail({
             <p className="truncate text-xs text-muted-foreground">
               {messages.accounts.types[account.type]}
               {account.archived ? ` · ${m.archived}` : ""}
+              {card?.card_last4 ? ` · ${format(m.card.last4, { last4: card.card_last4 })}` : ""}
             </p>
           </div>
         </div>
@@ -74,6 +93,13 @@ export async function AccountDetail({
             {formatMoney(account.balance, account.currency, prefs.locale)}
           </p>
         </div>
+        {engineKind === "card" ? (
+          <p className="text-sm text-muted-foreground">
+            {card
+              ? format(m.card.days, { statement: card.statement_day, due: card.due_day })
+              : m.card.notConfigured}
+          </p>
+        ) : null}
         <div className="grid grid-cols-2 gap-2">
           {account.archived ? null : (
             <Link
@@ -97,6 +123,16 @@ export async function AccountDetail({
         </div>
       </section>
 
+      {showRates ? (
+        <AccountRates
+          accountId={account.id}
+          rates={rates}
+          today={today}
+          locale={prefs.locale}
+          messages={m.rates}
+        />
+      ) : null}
+
       {transactions.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">
           {messages.transactions.emptyAccount}
@@ -105,7 +141,7 @@ export async function AccountDetail({
         <TransactionDayList
           transactions={transactions}
           hasMore={hasMore}
-          today={todayInTimeZone(new Date(), prefs.timezone)}
+          today={today}
           locale={prefs.locale}
           returnTo={returnTo}
           showAccount={false}

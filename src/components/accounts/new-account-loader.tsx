@@ -1,5 +1,5 @@
 import { AccountForm } from "@/components/accounts/account-form";
-import { ACCOUNT_COLORS } from "@/lib/accounts/schemas";
+import { ACCOUNT_COLORS, ENGINE_FORM_DEFAULTS } from "@/lib/accounts/schemas";
 import { todayInTimeZone } from "@/lib/dates";
 import { getProfilePrefs } from "@/lib/db/profile";
 import type { Messages } from "@/lib/i18n";
@@ -19,6 +19,7 @@ export async function NewAccountLoader({ messages }: { messages: Messages["accou
         amount: "",
         openingDate: todayInTimeZone(new Date(), prefs.timezone),
         color: ACCOUNT_COLORS[0],
+        engine: ENGINE_FORM_DEFAULTS,
       }}
     />
   );
