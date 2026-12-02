@@ -20,6 +20,7 @@ export function TransactionRow({
   showAccount,
   uncategorized,
   transferTitle,
+  gmfLabel,
 }: {
   transaction: Transaction;
   locale: string;
@@ -29,6 +30,8 @@ export function TransactionRow({
   uncategorized: string;
   /** e.g. "{from} → {to}". */
   transferTitle: string;
+  /** e.g. "4×1000 {amount}", under the amount when the outflow paid GMF. */
+  gmfLabel: string;
 }) {
   const other = tx.transfer?.counterpart?.name ?? "…";
   const title = tx.transfer
@@ -70,16 +73,23 @@ export function TransactionRow({
             </span>
           ) : null}
         </span>
-        <span
-          className={`shrink-0 font-medium tabular-nums ${
-            tx.transfer
-              ? ""
-              : negative
-                ? "text-destructive"
-                : "text-emerald-600 dark:text-emerald-400"
-          }`}
-        >
-          {formatMoney(tx.amount, tx.account.currency, locale)}
+        <span className="flex shrink-0 flex-col items-end">
+          <span
+            className={`font-medium tabular-nums ${
+              tx.transfer
+                ? ""
+                : negative
+                  ? "text-destructive"
+                  : "text-emerald-600 dark:text-emerald-400"
+            }`}
+          >
+            {formatMoney(tx.amount, tx.account.currency, locale)}
+          </span>
+          {tx.gmfFee !== null ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {format(gmfLabel, { amount: formatMoney(tx.gmfFee, tx.account.currency, locale) })}
+            </span>
+          ) : null}
         </span>
       </Link>
     </li>

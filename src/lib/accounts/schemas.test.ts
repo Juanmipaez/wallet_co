@@ -16,6 +16,7 @@ const valid = {
   openingDate: "2026-11-20",
   color: ACCOUNT_COLORS[0],
   engine: ENGINE_FORM_DEFAULTS,
+  paysGmf: false,
 };
 
 const card = {
@@ -37,6 +38,7 @@ describe("parseAccountForm", () => {
         openingDate: "2026-11-20",
         color: ACCOUNT_COLORS[0],
         engineSettings: { interest_enabled: false, day_count: 365 },
+        gmfExempt: true,
       },
     });
   });
@@ -156,6 +158,27 @@ describe("parseAccountForm engine settings", () => {
       ok: false,
       error,
     });
+  });
+});
+
+describe("parseAccountForm GMF", () => {
+  it("saves a COP savings account that pays the 4×1000 as not exempt", () => {
+    const result = parseAccountForm({ ...valid, paysGmf: true });
+    expect(result.ok && result.data.gmfExempt).toBe(false);
+  });
+
+  it("is exempt unless the user says it pays", () => {
+    const result = parseAccountForm(valid);
+    expect(result.ok && result.data.gmfExempt).toBe(true);
+  });
+
+  it.each([
+    ["a credit card", { ...card, paysGmf: true }],
+    ["cash", { ...valid, type: "cash", paysGmf: true }],
+    ["a USD account", { ...valid, currency: "USD", paysGmf: true }],
+  ])("keeps %s exempt even if the hidden checkbox was ticked", (_, input) => {
+    const result = parseAccountForm(input);
+    expect(result.ok && result.data.gmfExempt).toBe(true);
   });
 });
 

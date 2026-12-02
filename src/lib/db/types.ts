@@ -141,7 +141,24 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "account_id": string,"amount_minor": number,"category_id": string | null,"created_at": string,"date": string,"engine_key": string | null,"fx_rate": number | null,"id": string,"kind": Database["public"]['Enums']["tx_kind"],"merchant": string | null,"note": string | null,"parent_tx_id": string | null,"source": string,"transfer_group_id": string | null,"updated_at": string,"user_id": string,"transfer_counterpart": {
+                    "account_id": string,"amount_minor": number,"category_id": string | null,"created_at": string,"date": string,"engine_key": string | null,"fx_rate": number | null,"id": string,"kind": Database["public"]['Enums']["tx_kind"],"merchant": string | null,"note": string | null,"parent_tx_id": string | null,"source": string,"transfer_group_id": string | null,"updated_at": string,"user_id": string,"gmf_fee": {
+              "account_id": string,
+"amount_minor": number,
+"category_id": string | null,
+"created_at": string,
+"date": string,
+"engine_key": string | null,
+"fx_rate": number | null,
+"id": string,
+"kind": Database["public"]['Enums']["tx_kind"],
+"merchant": string | null,
+"note": string | null,
+"parent_tx_id": string | null,
+"source": string,
+"transfer_group_id": string | null,
+"updated_at": string,
+"user_id": string
+            } | null,"transfer_counterpart": {
               "account_id": string,
 "amount_minor": number,
 "category_id": string | null,
@@ -160,7 +177,7 @@ isOneToOne: false
 "user_id": string
             } | null
                   }
-                  ComputedFields: "transfer_counterpart"
+                  ComputedFields: "gmf_fee" | "transfer_counterpart"
                   Insert: {
                     "account_id": string,"amount_minor": number,"category_id"?: string | null,"created_at"?: string,"date": string,"engine_key"?: string | null,"fx_rate"?: number | null,"id"?: string,"kind": Database["public"]['Enums']["tx_kind"],"merchant"?: string | null,"note"?: string | null,"parent_tx_id"?: string | null,"source"?: string,"transfer_group_id"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
@@ -230,6 +247,14 @@ isOneToOne: false
               "date": string,"quote": string,"rate_per_usd": string
             }[]
                            },
+"gmf_fee":
+{ Args: { "": Database["public"]['Tables']["transactions"]['Row'] }; Returns: { error: true } & "the function public.gmf_fee with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
+                          SetofOptions: {
+        from: "transactions"
+        to: "transactions"
+        isOneToOne: true
+        isSetofReturn: true
+      } },
 "seed_default_categories":
 { Args: { "p_user_id": string }; Returns: undefined
                            },

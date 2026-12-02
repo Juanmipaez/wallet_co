@@ -17,10 +17,12 @@ export type Account = {
   balance: Minor;
   /** Raw `engine_settings` JSON: read it with the parsers in `lib/finance/engine-settings`. */
   engineSettings: unknown;
+  /** False when the account pays GMF, the 4×1000 (SPEC §6.4). */
+  gmfExempt: boolean;
 };
 
 const COLUMNS =
-  "id, name, type, currency, color, archived_at, opening_balance_minor, opening_date, engine_settings";
+  "id, name, type, currency, color, archived_at, opening_balance_minor, opening_date, engine_settings, gmf_exempt";
 
 type AccountRow = {
   id: string;
@@ -32,6 +34,7 @@ type AccountRow = {
   opening_balance_minor: number | string;
   opening_date: string;
   engine_settings: unknown;
+  gmf_exempt: boolean;
 };
 
 function toAccount(row: AccountRow, balances: ReadonlyMap<string, Minor>): Account {
@@ -47,6 +50,7 @@ function toAccount(row: AccountRow, balances: ReadonlyMap<string, Minor>): Accou
     openingDate: row.opening_date,
     balance: balances.get(row.id) ?? openingBalance,
     engineSettings: row.engine_settings,
+    gmfExempt: row.gmf_exempt,
   };
 }
 

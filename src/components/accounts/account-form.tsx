@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { createAccount, updateAccount } from "@/app/(app)/accounts/actions";
 import { AccountTypeIcon } from "@/components/accounts/account-type-icon";
 import { CardSettingsFields } from "@/components/accounts/card-settings-fields";
+import { GmfField } from "@/components/accounts/gmf-field";
 import { InterestSettingsFields } from "@/components/accounts/interest-settings-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ import {
 } from "@/lib/accounts/schemas";
 import { ACCOUNT_TYPES, isDebtType, type AccountType } from "@/lib/finance/accounts";
 import { engineKindOf } from "@/lib/finance/engine-settings";
+import { gmfCanApply } from "@/lib/finance/gmf";
 import { formatMoney } from "@/lib/finance/money";
 import type { Messages } from "@/lib/i18n";
 
@@ -33,6 +35,8 @@ export type AccountFormDefaults = {
   color: (typeof ACCOUNT_COLORS)[number];
   /** Every engine's fields; only the chosen type's are saved. */
   engine: EngineFormValues;
+  /** "Esta cuenta cobra el 4×1000"; only saved for COP savings, checking and wallets. */
+  paysGmf: boolean;
 };
 
 export function AccountForm({
@@ -180,6 +184,13 @@ export function AccountForm({
 
       {engineKind === "interest" ? (
         <InterestSettingsFields values={values.engine} onChange={setEngine} messages={f.interest} />
+      ) : null}
+      {gmfCanApply(values.type, values.currency) ? (
+        <GmfField
+          checked={values.paysGmf}
+          onChange={(checked) => set("paysGmf", checked)}
+          messages={f.gmf}
+        />
       ) : null}
       {engineKind === "card" ? (
         <CardSettingsFields

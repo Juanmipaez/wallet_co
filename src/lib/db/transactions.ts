@@ -30,6 +30,8 @@ export type Transaction = {
   } | null;
   /** Unsorted: use sortByName. Always empty for transfers (#22). */
   labels: Label[];
+  /** The linked GMF fee (4×1000, SPEC §6.4), shown under its outflow; null if none. */
+  gmfFee: Minor | null;
 };
 
 /** How many rows the Activity tab and account page show (paging comes later). */
@@ -40,7 +42,8 @@ const COLUMNS = `
   account:accounts!inner (name, currency, color),
   category:categories (id, name, icon, color),
   counterpart:transfer_counterpart (account_id, amount_minor, account:accounts (name, currency)),
-  labels (id, name, color)
+  labels (id, name, color),
+  gmf:gmf_fee (amount_minor)
 `;
 
 /** Added to COLUMNS to keep only the rows with one label; the embed itself isn't read. */
@@ -64,6 +67,7 @@ type TransactionRow = {
     account: { name: string; currency: string } | null;
   } | null;
   labels: Label[];
+  gmf: { amount_minor: number | string } | null;
 };
 
 function toTransaction(row: TransactionRow): Transaction {
@@ -92,6 +96,7 @@ function toTransaction(row: TransactionRow): Transaction {
         }
       : null,
     labels: row.labels,
+    gmfFee: row.gmf ? toMinor(row.gmf.amount_minor) : null,
   };
 }
 
@@ -109,7 +114,9 @@ export async function listTransactions(
     .select(options.labelId ? `${COLUMNS}, ${LABEL_FILTER}` : COLUMNS)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(TRANSACTIONS_LIMIT + 1);
+    .limit(TRANSACTIONS_LIMIT + 1)
+    // Linked rows (GMF fees) show under their parent, not on their own.
+    .is("parent_tx_id", null);
   if (options.accountId) query = query.eq("account_id", options.accountId);
   if (options.labelId) query = query.eq("label_filter.label_id", options.labelId);
   const { data, error } = await query.overrideTypes<TransactionRow[], { merge: false }>();

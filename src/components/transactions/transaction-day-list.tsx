@@ -39,6 +39,7 @@ export function TransactionDayList({
                 showAccount={showAccount}
                 uncategorized={m.uncategorized}
                 transferTitle={m.transferTitle}
+                gmfLabel={m.gmfFee}
               />
             ))}
           </ul>
