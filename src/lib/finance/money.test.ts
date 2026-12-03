@@ -4,11 +4,13 @@ import { D } from "./decimal";
 import {
   currencyExponent,
   decimalToMinor,
+  minorAsDecimal,
   minorToDecimal,
   formatAmountInput,
   formatMoney,
   minor,
   parseAmount,
+  roundMinor,
   sumMinor,
   toDbAmount,
   toMinor,
@@ -171,5 +173,18 @@ describe("minorToDecimal / decimalToMinor", () => {
   it("rejects values at or beyond the amount limit", () => {
     expect(decimalToMinor(new D("1e13"), "COP")).toBeNull();
     expect(decimalToMinor(new D("9999999999999.99"), "COP")).toBe(999_999_999_999_999n);
+  });
+});
+
+describe("minorAsDecimal / roundMinor (rate math in minor units)", () => {
+  it("keeps every digit of a large amount", () => {
+    expect(minorAsDecimal(minor(9_007_199_254_740_993n)).toString()).toBe("9007199254740993");
+  });
+
+  it("rounds half-up to a whole minor unit", () => {
+    expect(roundMinor(new D("48983.2912"))).toBe(48_983n);
+    expect(roundMinor(new D("48995.5"))).toBe(48_996n);
+    expect(roundMinor(new D("0.4999"))).toBe(0n);
+    expect(roundMinor(new D("-0.4999"))).toBe(0n);
   });
 });

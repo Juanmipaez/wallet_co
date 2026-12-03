@@ -146,6 +146,16 @@ export function sumMinor(values: readonly Minor[]): Minor {
   return minor(values.reduce<bigint>((total, value) => total + value, 0n));
 }
 
+/** Minor units as an exact Decimal count of minor units (for rate math that stays in minor units). */
+export function minorAsDecimal(value: Minor): D {
+  return new D(value.toString());
+}
+
+/** A Decimal count of minor units, rounded half-up to a whole minor unit (the posting rule). */
+export function roundMinor(value: D): Minor {
+  return minor(BigInt(value.toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0)));
+}
+
 /** Minor units → an exact Decimal in major units (12.345.678 COP minor → 123456.78). */
 export function minorToDecimal(value: Minor, currency: string): D {
   return new D(value.toString()).dividedBy(new D(10).pow(currencyExponent(currency)));
