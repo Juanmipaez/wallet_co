@@ -14,6 +14,7 @@ Short documents that record an important technical decision, why it was made, an
 | [0008](0008-fx-rate-sources-and-daily-fetch.md) | Exchange-rate sources (TRM + ECB) and the daily fetch job | Proposed |
 | [0009](0009-triggers-for-engine-rows-tied-to-a-transaction.md) | Database triggers for engine rows tied to one user transaction | Proposed |
 | [0010](0010-nightly-engine-job-replays-history.md) | The nightly engine job replays each account's history | Proposed |
+| [0011](0011-security-definer-for-reconcile.md) | `reconcile_account` runs as `security definer` | Proposed |
 
 ## Template
 

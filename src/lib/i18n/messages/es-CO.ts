@@ -291,6 +291,8 @@ export const esCO = {
       deleteConfirm: "Sí, borrar",
       deleteCancel: "Cancelar",
       engineHint: "Este movimiento lo genera la app (intereses, comisiones) y no se puede editar.",
+      reconcileHint:
+        "Este ajuste viene de conciliar la cuenta y no se puede editar. Si lo borras, el saldo vuelve a como estaba; para corregirlo, concilia de nuevo.",
       errors: {
         invalidAmount: "Revisa el monto: por ejemplo 25.000, 25k o 1,5m.",
         missingCategory: "Elige una categoría.",
@@ -312,6 +314,32 @@ export const esCO = {
   accountDetail: {
     balance: "Saldo",
     edit: "Editar cuenta",
+    reconciledToday: "Conciliada hoy con el banco",
+    reconciledOn: "Conciliada con el banco el {date}",
+    neverReconciled: "Aún no la has conciliado con el banco",
+    reconcile: {
+      action: "Conciliar",
+      title: "Conciliar {account}",
+      intro: "Escribe el saldo que muestra tu banco. La app registra la diferencia como un ajuste.",
+      balance: "¿Cuánto tienes según el banco?",
+      debt: "¿Cuánto debes según el banco?",
+      amountPlaceholder: "0",
+      appBalance: "Saldo en la app",
+      bankBalance: "Saldo en el banco",
+      difference: "Diferencia",
+      adjustIn: "Se registra un ajuste de entrada por {amount}.",
+      adjustOut: "Se registra un ajuste de salida por {amount}.",
+      matches: "Los saldos coinciden: solo se guarda la fecha de conciliación.",
+      confirm: "Confirmar",
+      saving: "Conciliando…",
+      cancel: "Cancelar",
+      errors: {
+        invalidAmount: "Revisa el saldo: por ejemplo 1.250.000 o 25k.",
+        notFound: "No encontramos esa cuenta.",
+        archived: "Una cuenta archivada no se puede conciliar.",
+        generic: "No pudimos conciliar. Intenta de nuevo.",
+      },
+    },
     back: "Cuentas",
     archived: "Archivada",
     rates: {
