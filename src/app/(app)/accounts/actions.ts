@@ -8,13 +8,17 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   parseAccountForm,
   parseRateForm,
+  parseReconcileAmount,
   type AccountErrorKey,
   type AccountFormInput,
   type RateErrorKey,
   type RateFormInput,
+  type ReconcileErrorKey,
 } from "@/lib/accounts/schemas";
 import { dbBigint, dbNumeric } from "@/lib/db/amounts";
 import { createClient } from "@/lib/db/server";
+import { ACCOUNT_TYPES } from "@/lib/finance/accounts";
+import { reconciledBalance } from "@/lib/finance/reconcile";
 
 const ACCOUNTS_PATH = "/accounts";
 
@@ -142,4 +146,47 @@ export async function deleteAccountRate(
 
   revalidatePath(`${ACCOUNTS_PATH}/${accountId}`);
   return { ok: true, data: null };
+}
+
+const reconcileInputSchema = z.object({ amount: z.string().max(40) });
+
+/**
+ * Reconcile (#41, SPEC §3.1): the user typed the real bank balance ("how much
+ * you have", or "how much you owe" on cards and loans). reconcile_account posts
+ * the difference as an adjustment and sets the last-reconciled date, in one
+ * database transaction; a difference of 0 only sets the date.
+ */
+export async function reconcileAccount(
+  accountId: string,
+  input: z.input<typeof reconcileInputSchema>,
+): Promise<ActionResult<never, ReconcileErrorKey>> {
+  if (!z.uuid().safeParse(accountId).success) return { ok: false, error: "notFound" };
+  const parsed = reconcileInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalidAmount" };
+
+  const supabase = await createClient();
+  const { data: account, error: readError } = await supabase
+    .from("accounts")
+    .select("type, currency")
+    .eq("id", accountId)
+    .maybeSingle();
+  if (readError) return { ok: false, error: "generic" };
+  if (!account) return { ok: false, error: "notFound" };
+
+  const type = z.enum(ACCOUNT_TYPES).parse(account.type);
+  const typed = parseReconcileAmount(parsed.data.amount, account.currency);
+  if (typed === null) return { ok: false, error: "invalidAmount" };
+
+  const { error } = await supabase.rpc("reconcile_account", {
+    account_id: accountId,
+    balance_minor: dbBigint(reconciledBalance(type, typed)),
+  });
+  if (error) {
+    // P0002: not the user's account; 23514: archived (reconcile_account).
+    if (error.code === "P0002") return { ok: false, error: "notFound" };
+    if (error.code === "23514") return { ok: false, error: "archived" };
+    return { ok: false, error: "generic" };
+  }
+
+  redirect(`${ACCOUNTS_PATH}/${accountId}`);
 }

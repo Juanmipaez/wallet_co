@@ -17,7 +17,8 @@ import { safeReturnPath } from "@/lib/transactions/schemas";
 
 /**
  * Edit form for one transaction, plus delete. `?from=` is where the user came
- * from (Activity or an account page). Engine rows are read-only.
+ * from (Activity or an account page). Engine rows are read-only; reconcile
+ * adjustments can only be deleted.
  * Render inside <Suspense>.
  */
 export async function EditTransactionLoader({
@@ -64,6 +65,17 @@ export async function EditTransactionLoader({
       <div className="flex flex-col gap-6 py-6">
         {header}
         <p className="py-16 text-center text-sm text-muted-foreground">{m.form.engineHint}</p>
+      </div>
+    );
+  }
+
+  // A reconcile adjustment (#41) can only be deleted; reconciling again corrects it.
+  if (tx.source === "reconcile") {
+    return (
+      <div className="flex flex-col gap-6 py-6">
+        {header}
+        <p className="py-10 text-center text-sm text-muted-foreground">{m.form.reconcileHint}</p>
+        <DeleteTransactionButton transactionId={tx.id} returnTo={returnTo} messages={m.form} />
       </div>
     );
   }

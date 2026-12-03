@@ -205,6 +205,19 @@ export type AccountFormData = {
   gmfExempt: boolean;
 };
 
+/**
+ * A balance as the user types it ("1.234.567,89", "25k"), before the debt sign
+ * is applied. A leading "-" is allowed here (unlike quick-add): an overdrawn
+ * account, or a card the bank owes you money on, is on the "wrong" side of zero.
+ */
+function parseTypedBalance(text: string, currency: string): Minor | null {
+  const trimmed = text.trim();
+  const negative = trimmed.startsWith("-");
+  const magnitude = parseAmount(negative ? trimmed.slice(1) : trimmed, currency);
+  if (magnitude === null) return null;
+  return negative ? minor(-magnitude) : magnitude;
+}
+
 /** Validates the account form and turns the typed amount into a signed balance. */
 export function parseAccountForm(
   input: unknown,
@@ -216,14 +229,8 @@ export function parseAccountForm(
   }
   const { name, type, currency, amount, openingDate, color, engine, paysGmf } = parsed.data;
 
-  // A leading "-" is allowed here (unlike quick-add): an overdrawn account, or a
-  // card the bank owes you money on, starts on the "wrong" side of zero.
-  const trimmed = amount.trim();
-  const negative = trimmed.startsWith("-");
-  const magnitude =
-    trimmed === "" ? minor(0n) : parseAmount(negative ? trimmed.slice(1) : trimmed, currency);
-  if (magnitude === null) return { ok: false, error: "invalidAmount" };
-  const typed = negative ? minor(-magnitude) : magnitude;
+  const typed = amount.trim() === "" ? minor(0n) : parseTypedBalance(amount, currency);
+  if (typed === null) return { ok: false, error: "invalidAmount" };
   if (!isIsoDate(openingDate)) return { ok: false, error: "invalidDate" };
   const engineSettings = parseEngineForm(type, currency, engine);
   if (!engineSettings.ok) return engineSettings;
@@ -241,6 +248,22 @@ export function parseAccountForm(
       gmfExempt: !(paysGmf && gmfCanApply(type, currency)),
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Reconcile (#41): the real bank balance, typed like the opening balance.
+// ---------------------------------------------------------------------------
+
+export type ReconcileErrorKey = keyof Messages["accountDetail"]["reconcile"]["errors"];
+
+/**
+ * The balance typed on the reconcile page, as the user sees it: positive
+ * "what you have" or "what you owe" (`reconciledBalance` applies the sign).
+ * Unlike the opening balance it can't be left empty.
+ */
+export function parseReconcileAmount(amount: string, currency: string): Minor | null {
+  if (amount.trim() === "") return null;
+  return parseTypedBalance(amount, currency);
 }
 
 // ---------------------------------------------------------------------------

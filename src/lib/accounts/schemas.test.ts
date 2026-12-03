@@ -6,6 +6,7 @@ import {
   engineFormValues,
   parseAccountForm,
   parseRateForm,
+  parseReconcileAmount,
 } from "@/lib/accounts/schemas";
 
 const valid = {
@@ -266,5 +267,25 @@ describe("parseRateForm", () => {
     expect(
       parseRateForm({ rate: "9,35", basis: "ea", effectiveFrom: "2026-11-01", ...override }),
     ).toEqual({ ok: false, error });
+  });
+});
+
+describe("parseReconcileAmount", () => {
+  it("parses what the user typed, es-CO style and with k/m", () => {
+    expect(parseReconcileAmount("1.050.000", "COP")).toBe(105_000_000n);
+    expect(parseReconcileAmount("520k", "COP")).toBe(52_000_000n);
+    expect(parseReconcileAmount(" 12,5 ", "USD")).toBe(1_250n);
+  });
+
+  it("accepts 0 and a leading minus (an overdrawn account)", () => {
+    expect(parseReconcileAmount("0", "COP")).toBe(0n);
+    expect(parseReconcileAmount("-1.000", "COP")).toBe(-100_000n);
+  });
+
+  it("rejects an empty field and typos", () => {
+    expect(parseReconcileAmount("", "COP")).toBeNull();
+    expect(parseReconcileAmount("  ", "COP")).toBeNull();
+    expect(parseReconcileAmount("abc", "COP")).toBeNull();
+    expect(parseReconcileAmount("1,234", "COP")).toBeNull();
   });
 });

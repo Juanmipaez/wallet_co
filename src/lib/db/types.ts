@@ -260,6 +260,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: true
       } },
+"reconcile_account":
+{ Args: { "account_id": string,"balance_minor": number }; Returns: number
+                           },
 "seed_default_categories":
 { Args: { "p_user_id": string }; Returns: undefined
                            },

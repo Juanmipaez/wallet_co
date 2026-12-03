@@ -19,10 +19,12 @@ export type Account = {
   engineSettings: unknown;
   /** False when the account pays GMF, the 4×1000 (SPEC §6.4). */
   gmfExempt: boolean;
+  /** When the user last reconciled with the bank (ISO timestamp), or null if never (#41). */
+  lastReconciledAt: string | null;
 };
 
 const COLUMNS =
-  "id, name, type, currency, color, archived_at, opening_balance_minor, opening_date, engine_settings, gmf_exempt";
+  "id, name, type, currency, color, archived_at, opening_balance_minor, opening_date, engine_settings, gmf_exempt, last_reconciled_at";
 
 type AccountRow = {
   id: string;
@@ -35,6 +37,7 @@ type AccountRow = {
   opening_date: string;
   engine_settings: unknown;
   gmf_exempt: boolean;
+  last_reconciled_at: string | null;
 };
 
 function toAccount(row: AccountRow, balances: ReadonlyMap<string, Minor>): Account {
@@ -51,6 +54,7 @@ function toAccount(row: AccountRow, balances: ReadonlyMap<string, Minor>): Accou
     balance: balances.get(row.id) ?? openingBalance,
     engineSettings: row.engine_settings,
     gmfExempt: row.gmf_exempt,
+    lastReconciledAt: row.last_reconciled_at,
   };
 }
 

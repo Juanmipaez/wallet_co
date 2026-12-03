@@ -139,6 +139,14 @@ transactions        (account_id, date date,               -- local date in user 
 -- Users create expense/income/transfer/adjustment; interest, fee and
 --   installment_interest come only from the engine job. Engine rows
 --   (source = 'engine') can't be edited or deleted by users.
+-- Reconcile (#41, ADR 0011): reconcile_account(account, balance) posts
+--   balance − (opening + sum of transactions) as one `adjustment` with
+--   source = 'reconcile', dated today in the profile timezone, in "Ajustes"
+--   (adjustments_in if > 0, adjustments_out if < 0), and sets the account's
+--   last_reconciled_at. A difference of 0 posts nothing and only sets the date.
+--   The balance compared is the one the app shows (every transaction, future-
+--   dated included). Reconcile rows can be deleted (undo) but not edited: only
+--   source = 'user' rows can be updated.
 -- Transfer (#21): two `transfer` rows sharing transfer_group_id, one < 0 out of
 --   the "from" account and one > 0 into the "to" account. Same user, two
 --   different accounts, same date, no category (a transfer is neither expense
@@ -365,6 +373,7 @@ Target: amount + category + save = **3 taps** for the common case.
 
 - **Home:** net worth, "safe to spend today", budget bar, next card due ("BBVA · 15 nov · $561.905 · covered ✅"), last 5 transactions.
 - **Account detail:** balance, simulated vs. last reconciled, transaction list, engine settings, "Reconcile" button, "Show the math" for any engine row.
+  - *As built (#41):* under the balance, "Conciliada hoy con el banco" / "Conciliada con el banco el 2 dic" / "Aún no la has conciliado con el banco". "Conciliar" (hidden for archived accounts) opens `/accounts/[id]/reconcile`: one field, "¿Cuánto tienes según el banco?" or, for cards and loans, "¿Cuánto debes según el banco?" (positive, like the opening balance; a leading "−" is allowed). A live preview shows the app balance, the bank balance and the signed difference before confirming. Tapping a reconcile adjustment shows a hint and Delete only.
 - **Card detail:** current cycle spend, projected pago total / mínimo, interest so far this cycle, purchases with installments, leak alerts.
 - **Budget:** to-assign at top, categories with assigned / spent / left, expected income list, card coverage.
 

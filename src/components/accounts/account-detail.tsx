@@ -1,4 +1,4 @@
-import { PencilIcon, PlusIcon } from "lucide-react";
+import { PencilIcon, PlusIcon, ScaleIcon } from "lucide-react";
 import Link from "next/link";
 
 import { AccountRates } from "@/components/accounts/account-rates";
@@ -17,6 +17,7 @@ import {
   parseInterestSettings,
 } from "@/lib/finance/engine-settings";
 import { formatMoney } from "@/lib/finance/money";
+import { formatRateDate } from "@/lib/fx/notes";
 import { format, type Messages } from "@/lib/i18n";
 
 /**
@@ -59,6 +60,16 @@ export async function AccountDetail({
   const negative = account.balance < 0n;
   const returnTo = `/accounts/${account.id}`;
   const today = todayInTimeZone(new Date(), prefs.timezone);
+  // The balance is the app's simulation; this says how fresh the last check against the bank is.
+  const reconciledDate = account.lastReconciledAt
+    ? todayInTimeZone(new Date(account.lastReconciledAt), prefs.timezone)
+    : null;
+  const reconciledText =
+    reconciledDate === null
+      ? m.neverReconciled
+      : reconciledDate === today
+        ? m.reconciledToday
+        : format(m.reconciledOn, { date: formatRateDate(reconciledDate, today, prefs.locale) });
 
   return (
     <div className="flex flex-col gap-6 py-6">
@@ -92,6 +103,7 @@ export async function AccountDetail({
           >
             {formatMoney(account.balance, account.currency, prefs.locale)}
           </p>
+          <p className="mt-1 text-xs text-muted-foreground">{reconciledText}</p>
         </div>
         {engineKind === "card" ? (
           <p className="text-sm text-muted-foreground">
@@ -102,13 +114,22 @@ export async function AccountDetail({
         ) : null}
         <div className="grid grid-cols-2 gap-2">
           {account.archived ? null : (
-            <Link
-              href={`/activity/new?account=${account.id}`}
-              className={buttonVariants({ className: "h-11 gap-2" })}
-            >
-              <PlusIcon className="size-4" aria-hidden />
-              {messages.transactions.add}
-            </Link>
+            <>
+              <Link
+                href={`/activity/new?account=${account.id}`}
+                className={buttonVariants({ className: "col-span-2 h-11 gap-2" })}
+              >
+                <PlusIcon className="size-4" aria-hidden />
+                {messages.transactions.add}
+              </Link>
+              <Link
+                href={`/accounts/${account.id}/reconcile`}
+                className={buttonVariants({ variant: "outline", className: "h-11 gap-2" })}
+              >
+                <ScaleIcon className="size-4" aria-hidden />
+                {m.reconcile.action}
+              </Link>
+            </>
           )}
           <Link
             href={`/accounts/${account.id}/edit`}
