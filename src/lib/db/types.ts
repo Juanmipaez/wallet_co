@@ -239,7 +239,12 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "create_transfer":
+            "account_daily_flows":
+{ Args: { "p_account_id": string }; Returns: {
+              "date": string,"flow_minor": string,"interest_minor": string
+            }[]
+                           },
+"create_transfer":
 { Args: { "amount_in_minor": number,"amount_out_minor": number,"date": string,"from_account_id": string,"fx_rate": number,"note"?: string,"to_account_id": string }; Returns: string
                            },
 "fx_rates_on":

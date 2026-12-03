@@ -129,7 +129,7 @@ transactions        (account_id, date date,               -- local date in user 
                      source ('user'|'engine'|'reconcile'),
                      engine_key text null,                -- idempotency for engine rows
                      parent_tx_id uuid null)              -- e.g. GMF fee → its outflow
-                     unique (account_id, engine_key) where engine_key is not null
+                     unique (account_id, engine_key)      -- nulls distinct: only engine rows clash
 -- tx_kind: expense | income | transfer | adjustment | interest | fee | installment_interest
 -- amount_minor <> 0. Sign by kind: expense, fee, installment_interest < 0;
 --   income, interest > 0; transfer and adjustment either way.
@@ -253,6 +253,14 @@ $$I_t = S_t \cdot i_d(\text{EA}_t)$$
 
 **Example (test fixture):** 2.000.000 COP at 9,35 % E.A., B = 365 → $i_d \approx 0.00024492$ → ≈ **489,83 COP/day**.
 
+As built (#37, ADR 0010):
+- `dailySavingsInterest` in `src/lib/finance/savings.ts`; the nightly job (§6.5) is the only poster. Accounts: savings, checking and wallets, not archived, with `interest_enabled`.
+- First interest day = the later of `opening_date` and the first rate's `effective_from`. A day earns interest on its closing balance (the day's own transactions count; its own interest doesn't) and the posting is dated that day, so it counts from the next day on.
+- Rounding: half-up to the minor unit of `balance × i_d + carry`; the carry is only that rounding remainder (always < ½ minor unit), recomputed by replaying from the first interest day (no stored state). Already-posted days count with their posted amount but carry only their own rounding remainder, so a backdated transaction changes future days and never posts a lump of back-interest.
+- Nothing is posted on a day with a balance ≤ 0, a 0 % rate, or an amount that rounds to 0 (the carry keeps it).
+- Rows: kind `interest`, system category `savings_interest`, `source = 'engine'`, `engine_key = interest:<day>`. Never updated or deleted: a change to a posted day doesn't repost it; reconcile fixes the balance. Turning interest off stops new postings; past ones stay.
+- Fixtures (`savings.test.ts`): 48.983 minor units on day 1 (489,83 COP); then 48.996 and 49.007 (compounding + carry); a 10-day gap → 10 postings; rate change 9,35 % → 8,25 % on day 16 → 49.151 then 43.602.
+
 ### 6.3 Credit card
 
 Cycle: purchases dated in $(\text{prev\_statement}, \text{statement}]$ belong to that statement. Due date = `due_day` of the following month.
@@ -294,8 +302,10 @@ As built (#36, ADR 0009):
 
 ### 6.5 Posting job
 
-- `POST /api/cron/engines` (protected by `CRON_SECRET`), scheduled daily at 00:10 America/Bogota (05:10 UTC) via Vercel Cron.
+- `GET /api/cron/engines` (protected by `CRON_SECRET`), scheduled daily at 00:10 America/Bogota (05:10 UTC) via Vercel Cron, which only sends GET.
 - For each account with an engine: compute all missing periods since the last engine row up to yesterday (catch-up), upsert by `engine_key`. **Idempotent** — running twice changes nothing.
+
+As built (#37, ADR 0010): `runEngines` in `src/lib/engines/run.ts`, with the database access injected (`src/app/api/cron/engines/db.ts`). "Yesterday" is each owner's, from `profiles.timezone`. Rows are inserted with `on conflict (account_id, engine_key) do nothing`. The job reads each account's money per day through `account_daily_flows` (service_role only), paged by 1.000. One failing account doesn't stop the rest; the route answers 502 with the failed account ids so the run shows as failed in Vercel. service_role has select on accounts, account_rates, categories, profiles and transactions and insert on transactions, never update or delete.
 
 ## 7. Multi-currency
 
