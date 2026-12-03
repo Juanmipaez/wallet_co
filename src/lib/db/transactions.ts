@@ -32,6 +32,11 @@ export type Transaction = {
   labels: Label[];
   /** The linked GMF fee (4×1000, SPEC §6.4), shown under its outflow; null if none. */
   gmfFee: Minor | null;
+  /**
+   * A card expense's installments (#38). null for anything else, and for card
+   * expenses recorded before #38, which count as 1 installment.
+   */
+  cardPurchase: { installments: number; isInternational: boolean } | null;
 };
 
 /** How many rows the Activity tab and account page show (paging comes later). */
@@ -43,7 +48,8 @@ const COLUMNS = `
   category:categories (id, name, icon, color),
   counterpart:transfer_counterpart (account_id, amount_minor, account:accounts (name, currency)),
   labels (id, name, color),
-  gmf:gmf_fee (amount_minor)
+  gmf:gmf_fee (amount_minor),
+  card_purchase:card_purchases (installments, is_international)
 `;
 
 /** Added to COLUMNS to keep only the rows with one label; the embed itself isn't read. */
@@ -68,6 +74,7 @@ type TransactionRow = {
   } | null;
   labels: Label[];
   gmf: { amount_minor: number | string } | null;
+  card_purchase: { installments: number; is_international: boolean } | null;
 };
 
 function toTransaction(row: TransactionRow): Transaction {
@@ -97,6 +104,12 @@ function toTransaction(row: TransactionRow): Transaction {
       : null,
     labels: row.labels,
     gmfFee: row.gmf ? toMinor(row.gmf.amount_minor) : null,
+    cardPurchase: row.card_purchase
+      ? {
+          installments: row.card_purchase.installments,
+          isInternational: row.card_purchase.is_international,
+        }
+      : null,
   };
 }
 

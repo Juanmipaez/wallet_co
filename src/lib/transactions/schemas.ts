@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 import { isIsoDate } from "@/lib/dates";
+import type { AccountType } from "@/lib/finance/accounts";
 import { evaluateAmount } from "@/lib/finance/calc";
+import { MAX_INSTALLMENTS } from "@/lib/finance/engine-settings";
 import { impliedRate } from "@/lib/finance/fx";
 import type { Minor } from "@/lib/finance/money";
 import { ENTRY_KINDS, signedAmount, type EntryKind } from "@/lib/finance/transactions";
@@ -22,6 +24,12 @@ const transactionFormSchema = z.object({
   note: z.string().trim().max(NOTE_MAX_LENGTH),
   /** Label names, existing or new (#22). Omitted = none. */
   labels: z.array(z.string()).max(50).default([]),
+  /**
+   * Card expenses only (#38): required then, ignored otherwise. The form sends
+   * the card's default unless the user changed it.
+   */
+  installments: z.int().min(1).max(MAX_INSTALLMENTS).optional(),
+  isInternational: z.boolean().default(false),
 });
 
 export type TransactionFormInput = z.input<typeof transactionFormSchema>;
@@ -36,6 +44,11 @@ export type TransactionFormData = {
   note: string | null;
   /** Trimmed, without repeats ignoring case; set with set_transaction_labels. */
   labels: string[];
+  /**
+   * Set for an expense on a credit card (#38), saved with it in card_purchases;
+   * null for anything else.
+   */
+  cardPurchase: { installments: number; isInternational: boolean } | null;
 };
 
 /** The account id from raw form input, so the action can look up its currency first. */
@@ -47,11 +60,13 @@ export function transactionAccountId(input: unknown): string | null {
 /**
  * Validates the transaction form (full form and quick-add). The amount is typed
  * positive in the account's currency, as a number (25k, 1,5m) or a pad
- * expression (25k+3.500×2); the kind gives it its sign.
+ * expression (25k+3.500×2); the kind gives it its sign. An expense on a credit
+ * card also needs its installments.
  */
 export function parseTransactionForm(
   input: unknown,
   currency: string,
+  accountType: AccountType,
 ): { ok: true; data: TransactionFormData } | { ok: false; error: TransactionErrorKey } {
   const parsed = transactionFormSchema.safeParse(input);
   if (!parsed.success) {
@@ -60,9 +75,11 @@ export function parseTransactionForm(
     if (field === "accountId") return { ok: false, error: "accountNotFound" };
     if (field === "categoryId") return { ok: false, error: "missingCategory" };
     if (field === "labels") return { ok: false, error: "tooManyLabels" };
+    if (field === "installments") return { ok: false, error: "invalidInstallments" };
     return { ok: false, error: "generic" };
   }
-  const { kind, amount, accountId, categoryId, date, note } = parsed.data;
+  const { kind, amount, accountId, categoryId, date, note, installments, isInternational } =
+    parsed.data;
 
   // A plain amount or a pad expression ("25k+3.500×2"); always positive.
   const magnitude = evaluateAmount(amount, currency);
@@ -71,6 +88,10 @@ export function parseTransactionForm(
   if (!isIsoDate(date)) return { ok: false, error: "invalidDate" };
   const labels = normalizeLabelNames(parsed.data.labels);
   if (!labels.ok) return labels;
+  const isCardPurchase = kind === "expense" && accountType === "credit_card";
+  if (isCardPurchase && installments === undefined) {
+    return { ok: false, error: "invalidInstallments" };
+  }
 
   return {
     ok: true,
@@ -82,6 +103,8 @@ export function parseTransactionForm(
       date,
       note: note === "" ? null : note,
       labels: labels.names,
+      cardPurchase:
+        isCardPurchase && installments !== undefined ? { installments, isInternational } : null,
     },
   };
 }

@@ -10,6 +10,7 @@ paths:
 - Every user-owned table gets `alter table … enable row level security;` plus select/insert/update/delete policies `using (user_id = auth.uid())` / `with check (user_id = auth.uid())` **in the same migration that creates it**.
 - **Exception: `profiles`** is 1:1 with `auth.users`, so `user_id` is its primary key (no separate `id`, per SPEC §5.2). It has only select and update policies: the signup trigger creates the row and deleting the auth user cascades, so users never insert or delete it.
 - **Exception: `transaction_labels`** is a join table: primary key `(transaction_id, label_id)` (SPEC §5.2), plus `user_id` and `created_at` for RLS. No `id` or `updated_at` (links are added or removed, never changed), so no update policy or grant.
+- **Exception: `card_purchases`** is 1:1 with `transactions`, so `transaction_id` is its primary key (no `id`, per SPEC §5.2), plus `user_id`, `created_at` and `updated_at`.
 - Grant access explicitly in the migration (`auto_expose_new_tables = false` in `supabase/config.toml`): `revoke all … from anon, authenticated`, then grant only what the policies need. Prefer column-level `grant update (…)` so users can't change `user_id` or server-owned columns.
 - Write policies as `(select auth.uid())`, not bare `auth.uid()`, so Postgres evaluates it once per query.
 - Trigger and `security definer` functions use `set search_path = ''` and `revoke execute … from public, anon, authenticated`.

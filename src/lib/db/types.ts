@@ -45,6 +45,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"card_purchases": {
+                  Row: {
+                    "created_at": string,"installments": number,"is_international": boolean,"rate_ea_at_purchase": number | null,"transaction_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"installments": number,"is_international"?: boolean,"rate_ea_at_purchase"?: number | null,"transaction_id": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"installments"?: number,"is_international"?: boolean,"rate_ea_at_purchase"?: number | null,"transaction_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "card_purchases_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: true
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"categories": {
                   Row: {
                     "archived_at": string | null,"color": string | null,"created_at": string,"icon": string | null,"id": string,"is_fixed": boolean,"is_system": boolean,"kind": Database["public"]['Enums']["category_kind"],"name": string,"parent_id": string | null,"system_key": string | null,"updated_at": string,"user_id": string
@@ -244,6 +264,9 @@ isOneToOne: false
               "date": string,"flow_minor": string,"interest_minor": string
             }[]
                            },
+"create_card_purchase":
+{ Args: { "account_id": string,"amount_minor": number,"category_id": string,"date": string,"installments": number,"is_international"?: boolean,"note"?: string }; Returns: string
+                           },
 "create_transfer":
 { Args: { "amount_in_minor": number,"amount_out_minor": number,"date": string,"from_account_id": string,"fx_rate": number,"note"?: string,"to_account_id": string }; Returns: string
                            },
@@ -260,6 +283,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: true
       } },
+"rate_ea_on":
+{ Args: { "account_id": string,"on_date": string }; Returns: number
+                           },
 "reconcile_account":
 { Args: { "account_id": string,"balance_minor": number }; Returns: number
                            },
@@ -277,6 +303,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: true
       } },
+"update_card_purchase":
+{ Args: { "account_id": string,"amount_minor": number,"category_id": string,"date": string,"installments": number,"is_international"?: boolean,"note"?: string,"transaction_id": string }; Returns: boolean
+                           },
 "update_transfer":
 { Args: { "amount_in_minor": number,"amount_out_minor": number,"date": string,"from_account_id": string,"fx_rate": number,"note"?: string,"to_account_id": string,"transfer_group_id": string }; Returns: boolean
                            }

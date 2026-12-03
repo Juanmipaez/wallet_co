@@ -10,8 +10,10 @@ import { listCategories } from "@/lib/db/categories";
 import { getRateRowsOn } from "@/lib/db/fx";
 import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
+import { parseCardSettings } from "@/lib/finance/engine-settings";
 import type { Messages } from "@/lib/i18n";
 import { sortByName } from "@/lib/labels/sort";
+import { installmentDefaults } from "@/lib/transactions/installments";
 import { safeReturnPath } from "@/lib/transactions/schemas";
 
 /**
@@ -74,11 +76,13 @@ export async function NewTransactionLoader({
         labelMessages={labelMessages}
         locale={prefs.locale}
         returnTo={returnTo}
-        accounts={active.map(({ id, name, currency, openingDate }) => ({
+        accounts={active.map(({ id, name, currency, openingDate, type, engineSettings }) => ({
           id,
           name,
           currency,
           openingDate,
+          installments:
+            type === "credit_card" ? installmentDefaults(parseCardSettings(engineSettings)) : null,
         }))}
         categories={categorySelectOptions(categories, prefs.locale)}
         labels={sortByName(labels, prefs.locale)}
@@ -93,6 +97,8 @@ export async function NewTransactionLoader({
           date: today,
           note: "",
           labels: [],
+          installmentsChoice: null,
+          isInternational: false,
         }}
       />
     </div>

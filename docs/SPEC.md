@@ -189,6 +189,21 @@ transaction_labels  (transaction_id, label_id)  pk(transaction_id, label_id)
 card_purchases      (transaction_id pk, installments int,           -- 1..48
                      rate_ea_at_purchase numeric(12,8),
                      is_international bool default false)
+-- As built (#38): 1:1 with its transaction (transaction_id is the pk, no id;
+--   plus user_id for RLS), deleted with it. Only for an expense on a
+--   credit_card account (guard trigger). A card expense without a row (recorded
+--   before #38) counts as 1 installment.
+-- rate_ea_at_purchase = rate_ea_on(account, date): the card's latest
+--   account_rates row on or before the purchase date, null if it has none.
+--   Written only by the database, and looked up again whenever the purchase's
+--   date or card changes or the card's rate history changes (a rate added,
+--   fixed or deleted), so it's always the rate in effect on that date.
+-- When the transaction stops being a card expense (other account or kind) or
+--   the account stops being a card, the row is deleted.
+-- The app writes a card expense and its row together with
+--   create_card_purchase(account, date, amount, category, installments,
+--   is_international, note) / update_card_purchase(tx, …same…) (ADR 0007).
+--   update_card_purchase also adds a row to an expense that had none.
 
 expected_income     (date date, amount_minor bigint, currency, account_id null,
                      category_id null, note, status ('expected'|'received'|'cancelled'),
@@ -344,7 +359,7 @@ Target: amount + category + save = **3 taps** for the common case.
 - Pad: `7 8 9 ÷ / 4 5 6 × / 1 2 3 − / , 0 ⌫ + / 000 k m ✓`. Holding ⌫ clears. `×`/`÷` bind tighter than `+`/`−`; the math is exact (decimal.js) and rounds half-up to the currency's minor unit once, at the end (`src/lib/finance/calc.ts`). A result ≤ 0, a division by zero or a half-typed expression can't be saved. The full transaction form accepts the same expressions.
 - Chips: "usage" = transactions in the last 90 days (`category_usage` view). Ties and unused categories go alphabetically, system categories last. A category picked from "more" takes the last chip's place.
 - Account: last used with the chosen category → last used at all → first active account; a manual pick wins.
-- Labels joined with #22 (below); installments come with M2.
+- Labels joined with #22 (below); installments with #38 (below).
 - Undo toast stays 5 s; Undo deletes the transaction. The sheet and toast don't slide with `prefers-reduced-motion`.
 - The sheet loads its data when opened (never in the layout), so it never slows a page down.
 
@@ -360,6 +375,12 @@ Target: amount + category + save = **3 taps** for the common case.
 - Label picker (quick-add and the full form, not for transfers): tap a label to toggle it, or type a name and "Agregar". Typing an existing name (any case) picks that label; a new name becomes a label when the transaction is saved. Undo removes the transaction, not labels it created.
 - Activity: labels show as small pills after the note and account. A chip row above the list (only when the user has labels) filters by one label: `/activity?label=<id>`, "Todos" clears it. Editing from a filtered list returns to it.
 - Settings › Etiquetas: labels sorted by name with their use count; rename, recolor (category swatches) and delete (warns how many transactions lose it).
+
+**As built (#38, installments):**
+- For an expense on a credit card only. The expander button reads "Fecha, nota, etiquetas y cuotas" and the installments come first in it: a 1–48 select and a "Compra internacional" checkbox. The full form shows the same fields under the category.
+- The installments start at the card's `default_installments`, or `default_installments_international` when "international" is checked (1 for a card that isn't set up), so the 3-tap flow saves the default with no extra tap. A pick stays while the account stays the same; another account or toggling "international" goes back to the default. The expander button is outlined when the user picked or checked "international".
+- Editing opens with what was saved; a card expense recorded before #38 opens at 1.
+- Activity shows "12 cuotas" in the row's subtitle when there's more than one installment.
 
 ### 8.2 Look & feel
 

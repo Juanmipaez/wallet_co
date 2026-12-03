@@ -21,6 +21,7 @@ export function TransactionRow({
   uncategorized,
   transferTitle,
   gmfLabel,
+  installmentsLabel,
 }: {
   transaction: Transaction;
   locale: string;
@@ -32,6 +33,8 @@ export function TransactionRow({
   transferTitle: string;
   /** e.g. "4×1000 {amount}", under the amount when the outflow paid GMF. */
   gmfLabel: string;
+  /** e.g. "{count} cuotas", for a card purchase in more than one installment (#38). */
+  installmentsLabel: string;
 }) {
   const other = tx.transfer?.counterpart?.name ?? "…";
   const title = tx.transfer
@@ -40,7 +43,14 @@ export function TransactionRow({
         to: tx.amount < 0n ? other : tx.account.name,
       })
     : (tx.category?.name ?? uncategorized);
-  const subtitle = [tx.note, showAccount ? tx.account.name : null].filter(Boolean).join(" · ");
+  // One installment is the usual case: only say so when there are more.
+  const installments =
+    tx.cardPurchase && tx.cardPurchase.installments > 1
+      ? format(installmentsLabel, { count: tx.cardPurchase.installments })
+      : null;
+  const subtitle = [installments, tx.note, showAccount ? tx.account.name : null]
+    .filter(Boolean)
+    .join(" · ");
   const negative = tx.amount < 0n;
   const labels = sortByName(tx.labels, locale);
 
