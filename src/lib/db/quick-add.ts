@@ -1,4 +1,5 @@
 import type { AccountType } from "@/lib/finance/accounts";
+import { parseCardSettings } from "@/lib/finance/engine-settings";
 import { todayInTimeZone } from "@/lib/dates";
 import { listAccounts } from "@/lib/db/accounts";
 import { listCategories, type Category } from "@/lib/db/categories";
@@ -7,6 +8,7 @@ import { getRateRowsOn } from "@/lib/db/fx";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { createClient } from "@/lib/db/server";
 import { sortByName } from "@/lib/labels/sort";
+import { installmentDefaults, type InstallmentDefaults } from "@/lib/transactions/installments";
 import type { FxRateRow } from "@/lib/transactions/transfer-amounts";
 
 /** What the quick-add sheet needs. Plain JSON (no Map, no bigint): it crosses a server action. */
@@ -15,7 +17,15 @@ export type QuickAddData = {
   /** The user's local date (profile timezone). */
   today: string;
   /** Active accounts, in display order. */
-  accounts: { id: string; name: string; currency: string; color: string | null; type: AccountType }[];
+  accounts: {
+    id: string;
+    name: string;
+    currency: string;
+    color: string | null;
+    type: AccountType;
+    /** Credit cards only (#38): what a new purchase starts with. */
+    installments: InstallmentDefaults | null;
+  }[];
   /** Active categories of both kinds. */
   categories: Category[];
   /** Category id → uses in the last 90 days (category_usage view). */
@@ -70,7 +80,15 @@ export async function loadQuickAddData(): Promise<QuickAddData> {
   return {
     locale: prefs.locale,
     today,
-    accounts: active.map(({ id, name, currency, color, type }) => ({ id, name, currency, color, type })),
+    accounts: active.map(({ id, name, currency, color, type, engineSettings }) => ({
+      id,
+      name,
+      currency,
+      color,
+      type,
+      installments:
+        type === "credit_card" ? installmentDefaults(parseCardSettings(engineSettings)) : null,
+    })),
     categories: categories.filter((category) => !category.archived),
     usage,
     lastByCategory,

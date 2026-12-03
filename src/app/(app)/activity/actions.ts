@@ -25,7 +25,8 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 
 /**
  * Validates the form against the chosen account: the amount is parsed in that
- * account's currency, so the account is looked up first (RLS: only the user's).
+ * account's currency, and a card expense needs its installments, so the
+ * account is looked up first (RLS: only the user's).
  */
 async function parseForAccount(
   supabase: Client,
@@ -35,12 +36,12 @@ async function parseForAccount(
   if (!accountId) return { ok: false, error: "accountNotFound" };
   const { data: account, error } = await supabase
     .from("accounts")
-    .select("currency")
+    .select("currency, type")
     .eq("id", accountId)
     .maybeSingle();
   if (error) return { ok: false, error: "generic" };
   if (!account) return { ok: false, error: "accountNotFound" };
-  return parseTransactionForm(input, account.currency);
+  return parseTransactionForm(input, account.currency, account.type);
 }
 
 function toRow(data: TransactionFormData) {
@@ -67,6 +68,47 @@ async function saveLabels(supabase: Client, transactionId: string, names: string
   return !error && found;
 }
 
+/**
+ * create_card_purchase / update_card_purchase arguments: a card expense and its
+ * installments are written together (#38, ADR 0007).
+ */
+function toCardPurchaseArgs(
+  data: TransactionFormData,
+  cardPurchase: NonNullable<TransactionFormData["cardPurchase"]>,
+) {
+  return {
+    account_id: data.accountId,
+    date: data.date,
+    amount_minor: dbBigint(data.amount),
+    category_id: data.categoryId,
+    installments: cardPurchase.installments,
+    is_international: cardPurchase.isInternational,
+    // Omitted = null (the functions' default), which also clears a note on edit.
+    note: data.note ?? undefined,
+  };
+}
+
+/** Inserts the row (and a card expense's installments); returns the new id. */
+async function insertRow(
+  supabase: Client,
+  data: TransactionFormData,
+): Promise<{ id: string } | { error: TransactionErrorKey }> {
+  if (data.cardPurchase) {
+    const { data: id, error } = await supabase.rpc(
+      "create_card_purchase",
+      toCardPurchaseArgs(data, data.cardPurchase),
+    );
+    return error ? { error: transactionErrorFromDb(error.code) } : { id };
+  }
+  // user_id comes from its default (auth.uid()); RLS and transactions_guard check the rest.
+  const { data: row, error } = await supabase
+    .from("transactions")
+    .insert(toRow(data))
+    .select("id")
+    .single();
+  return error ? { error: transactionErrorFromDb(error.code) } : row;
+}
+
 /** Validates and inserts one transaction; shared by the full form and quick-add. */
 async function insertTransaction(
   supabase: Client,
@@ -75,13 +117,8 @@ async function insertTransaction(
   const parsed = await parseForAccount(supabase, input);
   if (!parsed.ok) return parsed;
 
-  // user_id comes from its default (auth.uid()); RLS and transactions_guard check the rest.
-  const { data, error } = await supabase
-    .from("transactions")
-    .insert(toRow(parsed.data))
-    .select("id")
-    .single();
-  if (error) return { ok: false, error: transactionErrorFromDb(error.code) };
+  const data = await insertRow(supabase, parsed.data);
+  if ("error" in data) return { ok: false, error: data.error };
 
   if (parsed.data.labels.length > 0 && !(await saveLabels(supabase, data.id, parsed.data.labels))) {
     // Without its labels the user would have to find and fix it: undo instead, so they retry.
@@ -132,6 +169,31 @@ export async function getQuickAddData(): Promise<ActionResult<QuickAddData>> {
   }
 }
 
+/**
+ * Rewrites the row (and a card expense's installments). Anything that isn't a
+ * card expense any more loses its installments in the database
+ * (transactions_card_purchase trigger). False if there's no such row.
+ */
+async function updateRow(
+  supabase: Client,
+  id: string,
+  data: TransactionFormData,
+): Promise<boolean | { error: TransactionErrorKey }> {
+  if (data.cardPurchase) {
+    const { data: found, error } = await supabase.rpc("update_card_purchase", {
+      transaction_id: id,
+      ...toCardPurchaseArgs(data, data.cardPurchase),
+    });
+    return error ? { error: transactionErrorFromDb(error.code) } : found;
+  }
+  const { data: rows, error } = await supabase
+    .from("transactions")
+    .update(toRow(data))
+    .eq("id", id)
+    .select("id");
+  return error ? { error: transactionErrorFromDb(error.code) } : rows.length > 0;
+}
+
 export async function updateTransaction(
   id: string,
   input: TransactionFormInput,
@@ -143,13 +205,9 @@ export async function updateTransaction(
   if (!parsed.ok) return parsed;
 
   // RLS skips engine rows, so editing one comes back as "not found".
-  const { data, error } = await supabase
-    .from("transactions")
-    .update(toRow(parsed.data))
-    .eq("id", id)
-    .select("id");
-  if (error) return { ok: false, error: transactionErrorFromDb(error.code) };
-  if (data.length === 0) return { ok: false, error: "notFound" };
+  const found = await updateRow(supabase, id, parsed.data);
+  if (typeof found !== "boolean") return { ok: false, error: found.error };
+  if (!found) return { ok: false, error: "notFound" };
   // The row is saved; on failure the form stays open and saving again is safe.
   if (!(await saveLabels(supabase, id, parsed.data.labels))) return { ok: false, error: "generic" };
 

@@ -23,7 +23,7 @@ const valid = {
 
 describe("parseTransactionForm", () => {
   it("parses an expense as a negative amount in minor units", () => {
-    expect(parseTransactionForm(valid, "COP")).toEqual({
+    expect(parseTransactionForm(valid, "COP", "savings")).toEqual({
       ok: true,
       data: {
         kind: "expense",
@@ -33,6 +33,7 @@ describe("parseTransactionForm", () => {
         date: "2026-11-21",
         note: "Mercado del mes",
         labels: [],
+        cardPurchase: null,
       },
     });
   });
@@ -41,82 +42,133 @@ describe("parseTransactionForm", () => {
     const result = parseTransactionForm(
       { ...valid, labels: [" Viaje ", "", "viaje", "Regalo"] },
       "COP",
+      "savings",
     );
     expect(result.ok && result.data.labels).toEqual(["Viaje", "Regalo"]);
   });
 
   it("rejects a label that is too long or too many labels", () => {
-    expect(parseTransactionForm({ ...valid, labels: ["x".repeat(31)] }, "COP")).toEqual({
+    expect(parseTransactionForm({ ...valid, labels: ["x".repeat(31)] }, "COP", "savings")).toEqual({
       ok: false,
       error: "labelTooLong",
     });
     const eleven = Array.from({ length: 11 }, (_, i) => `label ${i}`);
-    expect(parseTransactionForm({ ...valid, labels: eleven }, "COP")).toEqual({
+    expect(parseTransactionForm({ ...valid, labels: eleven }, "COP", "savings")).toEqual({
       ok: false,
       error: "tooManyLabels",
     });
   });
 
   it("parses an income as a positive amount", () => {
-    const result = parseTransactionForm({ ...valid, kind: "income", amount: "1,5m" }, "COP");
+    const result = parseTransactionForm({ ...valid, kind: "income", amount: "1,5m" }, "COP", "savings");
     expect(result.ok && result.data.amount).toBe(150_000_000n);
   });
 
   it("accepts a quick-add pad expression", () => {
-    const result = parseTransactionForm({ ...valid, amount: "25k+3.500×2" }, "COP");
+    const result = parseTransactionForm({ ...valid, amount: "25k+3.500×2" }, "COP", "savings");
     expect(result.ok && result.data.amount).toBe(-3_200_000n);
   });
 
   it("uses the account's currency for decimals", () => {
-    const result = parseTransactionForm({ ...valid, amount: "12,50" }, "USD");
+    const result = parseTransactionForm({ ...valid, amount: "12,50" }, "USD", "savings");
     expect(result.ok && result.data.amount).toBe(-1_250n);
   });
 
   it("stores an empty note as null", () => {
-    const result = parseTransactionForm({ ...valid, note: "   " }, "COP");
+    const result = parseTransactionForm({ ...valid, note: "   " }, "COP", "savings");
     expect(result.ok && result.data.note).toBeNull();
   });
 
   it.each(["", "0", "abc", "-5.000", "1.23.4", "5−10", "5÷0", "25k+"])("rejects the amount %j", (amount) => {
-    expect(parseTransactionForm({ ...valid, amount }, "COP")).toEqual({
+    expect(parseTransactionForm({ ...valid, amount }, "COP", "savings")).toEqual({
       ok: false,
       error: "invalidAmount",
     });
   });
 
   it("requires a category", () => {
-    expect(parseTransactionForm({ ...valid, categoryId: "" }, "COP")).toEqual({
+    expect(parseTransactionForm({ ...valid, categoryId: "" }, "COP", "savings")).toEqual({
       ok: false,
       error: "missingCategory",
     });
   });
 
   it("rejects an invalid date", () => {
-    expect(parseTransactionForm({ ...valid, date: "2026-02-30" }, "COP")).toEqual({
+    expect(parseTransactionForm({ ...valid, date: "2026-02-30" }, "COP", "savings")).toEqual({
       ok: false,
       error: "invalidDate",
     });
   });
 
   it("rejects a note over 200 characters", () => {
-    expect(parseTransactionForm({ ...valid, note: "x".repeat(201) }, "COP")).toEqual({
+    expect(parseTransactionForm({ ...valid, note: "x".repeat(201) }, "COP", "savings")).toEqual({
       ok: false,
       error: "noteTooLong",
     });
   });
 
   it("rejects a missing account", () => {
-    expect(parseTransactionForm({ ...valid, accountId: "nope" }, "COP")).toEqual({
+    expect(parseTransactionForm({ ...valid, accountId: "nope" }, "COP", "savings")).toEqual({
       ok: false,
       error: "accountNotFound",
     });
   });
 
   it("rejects kinds users can't record here", () => {
-    expect(parseTransactionForm({ ...valid, kind: "fee" }, "COP")).toEqual({
+    expect(parseTransactionForm({ ...valid, kind: "fee" }, "COP", "savings")).toEqual({
       ok: false,
       error: "generic",
     });
+  });
+
+  describe("on a credit card (#38)", () => {
+    it("keeps the installments of an expense", () => {
+      const result = parseTransactionForm(
+        { ...valid, installments: 12, isInternational: true },
+        "COP",
+        "credit_card",
+      );
+      expect(result.ok && result.data.cardPurchase).toEqual({
+        installments: 12,
+        isInternational: true,
+      });
+    });
+
+    it("isn't international unless the form says so", () => {
+      const result = parseTransactionForm({ ...valid, installments: 1 }, "COP", "credit_card");
+      expect(result.ok && result.data.cardPurchase).toEqual({
+        installments: 1,
+        isInternational: false,
+      });
+    });
+
+    it("requires the installments of an expense", () => {
+      expect(parseTransactionForm(valid, "COP", "credit_card")).toEqual({
+        ok: false,
+        error: "invalidInstallments",
+      });
+    });
+
+    it.each([0, 49, 1.5])("rejects %j installments", (installments) => {
+      expect(parseTransactionForm({ ...valid, installments }, "COP", "credit_card")).toEqual({
+        ok: false,
+        error: "invalidInstallments",
+      });
+    });
+
+    it("ignores installments on an income (a refund isn't a purchase)", () => {
+      const result = parseTransactionForm(
+        { ...valid, kind: "income", installments: 12 },
+        "COP",
+        "credit_card",
+      );
+      expect(result.ok && result.data.cardPurchase).toBeNull();
+    });
+  });
+
+  it("ignores installments on an account that isn't a card", () => {
+    const result = parseTransactionForm({ ...valid, installments: 12 }, "COP", "savings");
+    expect(result.ok && result.data.cardPurchase).toBeNull();
   });
 });
 

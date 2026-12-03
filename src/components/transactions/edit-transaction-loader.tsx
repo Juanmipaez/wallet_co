@@ -9,10 +9,12 @@ import { getRateRowsOn } from "@/lib/db/fx";
 import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { getTransaction } from "@/lib/db/transactions";
+import { parseCardSettings } from "@/lib/finance/engine-settings";
 import { formatAmountInput, minor } from "@/lib/finance/money";
 import { entryFromAmount } from "@/lib/finance/transactions";
 import type { Messages } from "@/lib/i18n";
 import { sortByName } from "@/lib/labels/sort";
+import { installmentDefaults } from "@/lib/transactions/installments";
 import { safeReturnPath } from "@/lib/transactions/schemas";
 
 /**
@@ -106,12 +108,25 @@ export async function EditTransactionLoader({
     .filter(
       (account) => !account.archived || account.id === tx.accountId || account.id === counterpartId,
     )
-    .map(({ id: accountId, name, currency, openingDate }) => ({
+    .map(({ id: accountId, name, currency, openingDate, type, engineSettings }) => ({
       id: accountId,
       name,
       currency,
       openingDate,
+      installments:
+        type === "credit_card" ? installmentDefaults(parseCardSettings(engineSettings)) : null,
     }));
+  // A card expense opens with its saved installments (#38). One recorded before
+  // #38 has none and counts as 1, so it opens at 1, not at the card's default.
+  const onCard = accounts.some(
+    (account) => account.id === tx.accountId && account.type === "credit_card",
+  );
+  const installmentsChoice =
+    tx.cardPurchase !== null
+      ? { accountId: tx.accountId, count: tx.cardPurchase.installments }
+      : onCard && tx.kind === "expense"
+        ? { accountId: tx.accountId, count: 1 }
+        : null;
 
   // Only needed when a transfer is switched to accounts in other currencies (#23).
   const fxRates =
@@ -143,6 +158,8 @@ export async function EditTransactionLoader({
           date: tx.date,
           note: tx.note ?? "",
           labels: sortByName(tx.labels, prefs.locale).map((label) => label.name),
+          installmentsChoice,
+          isInternational: tx.cardPurchase?.isInternational ?? false,
         }}
       />
       <div className="border-t border-border pt-6">

@@ -9,6 +9,7 @@ import { LabelPicker } from "@/components/labels/label-picker";
 import { AccountChips } from "@/components/quick-add/account-chips";
 import { CategoryChips } from "@/components/quick-add/category-chips";
 import { NumberPad } from "@/components/quick-add/number-pad";
+import { InstallmentsField } from "@/components/transactions/installments-field";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +19,7 @@ import { evaluateAmount, isCalcOperator, trimTrailingOperator } from "@/lib/fina
 import { formatMoney, type Minor } from "@/lib/finance/money";
 import { FORM_KINDS, signedAmount, type FormKind } from "@/lib/finance/transactions";
 import { format, type Messages } from "@/lib/i18n";
+import { effectiveInstallments, type InstallmentsChoice } from "@/lib/transactions/installments";
 import { applyPadKey, type PadKey } from "@/lib/transactions/pad";
 import { pickAccount, rankCategoryChips, transferTargets } from "@/lib/transactions/quick-add";
 import {
@@ -96,6 +98,9 @@ export function QuickAddSheet({
   const [note, setNote] = useState("");
   /** Expense/income only (#22): label names, existing or new. */
   const [labels, setLabels] = useState<string[]>([]);
+  /** Card expenses only (#38): null = the card's default. */
+  const [installmentsChoice, setInstallmentsChoice] = useState<InstallmentsChoice>(null);
+  const [isInternational, setIsInternational] = useState(false);
   const [panel, setPanel] = useState<Panel>("main");
   const [error, setError] = useState<TransactionErrorKey | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -114,6 +119,13 @@ export function QuickAddSheet({
     : null;
   const account = data?.accounts.find((option) => option.id === accountId) ?? null;
   const isTransfer = kind === "transfer";
+  // Card expenses (#38): installments from the card unless the user picks, so
+  // saving takes no extra tap.
+  const cardDefaults = kind === "expense" ? (account?.installments ?? null) : null;
+  const installments =
+    account && cardDefaults
+      ? effectiveInstallments(installmentsChoice, account.id, cardDefaults, isInternational)
+      : null;
   // "To" chips follow the "from" account: any other account.
   const targets = data ? transferTargets(data.accounts, accountId) : [];
   const toAccount = targets.find((option) => option.id === toAccountId) ?? null;
@@ -213,6 +225,8 @@ export function QuickAddSheet({
         date: effectiveDate,
         note,
         labels,
+        installments: installments ?? undefined,
+        isInternational,
       });
       if (!result.ok) {
         setError(result.error);
@@ -400,6 +414,26 @@ export function QuickAddSheet({
         ) : panel === "options" ? (
           <div className="flex flex-col gap-3">
             {back}
+            {/* First: on a card it's what the user most likely opened this for. */}
+            {account && installments !== null ? (
+              <InstallmentsField
+                id="quick-add-installments"
+                installments={installments}
+                isInternational={isInternational}
+                onInstallmentsChange={(count) => {
+                  setInstallmentsChoice({ accountId: account.id, count });
+                  setError(null);
+                }}
+                onInternationalChange={(checked) => {
+                  // The default changes with it, so a pick made before goes.
+                  setIsInternational(checked);
+                  setInstallmentsChoice(null);
+                  setError(null);
+                }}
+                invalid={error === "invalidInstallments"}
+                messages={{ installments: m.installments, international: m.international }}
+              />
+            ) : null}
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1">
                 <Label htmlFor="quick-add-date">{m.date}</Label>
@@ -483,10 +517,14 @@ export function QuickAddSheet({
         <button
           type="button"
           disabled={!data}
-          aria-label={m.options}
+          aria-label={installments !== null ? m.optionsCard : m.options}
           onClick={() => setPanel(panel === "options" ? "main" : "options")}
           className={`flex min-h-11 shrink-0 items-center gap-1 rounded-xl border px-3 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50 ${
-            effectiveDate !== today || note !== "" || (!isTransfer && labels.length > 0)
+            effectiveDate !== today ||
+            note !== "" ||
+            (!isTransfer && labels.length > 0) ||
+            (installments !== null &&
+              (installmentsChoice?.accountId === accountId || isInternational))
               ? "border-foreground"
               : "border-border"
           }`}

@@ -40,6 +40,7 @@ export function TransactionDayList({
                 uncategorized={m.uncategorized}
                 transferTitle={m.transferTitle}
                 gmfLabel={m.gmfFee}
+                installmentsLabel={m.installments}
               />
             ))}
           </ul>

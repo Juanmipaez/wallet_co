@@ -9,6 +9,7 @@ import {
   updateTransfer,
 } from "@/app/(app)/activity/actions";
 import { LabelPicker } from "@/components/labels/label-picker";
+import { InstallmentsField } from "@/components/transactions/installments-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +23,11 @@ import {
   type FormKind,
 } from "@/lib/finance/transactions";
 import { format, type Messages } from "@/lib/i18n";
+import {
+  effectiveInstallments,
+  type InstallmentDefaults,
+  type InstallmentsChoice,
+} from "@/lib/transactions/installments";
 import { transferTargets } from "@/lib/transactions/quick-add";
 import {
   formatRate,
@@ -51,6 +57,9 @@ export type TransactionFormDefaults = {
   note: string;
   /** Expense/income only: label names, existing or new (#22). */
   labels: string[];
+  /** Card expenses only (#38): the installments picked; null = the card's default. */
+  installmentsChoice: InstallmentsChoice;
+  isInternational: boolean;
 };
 
 export type AccountOption = {
@@ -58,6 +67,8 @@ export type AccountOption = {
   name: string;
   currency: string;
   openingDate: string;
+  /** Credit cards only (#38): what a new purchase starts with. */
+  installments: InstallmentDefaults | null;
 };
 
 const KIND_LABEL: Record<FormKind, (m: Messages["transactions"]["form"]) => string> = {
@@ -145,12 +156,24 @@ export function TransactionForm({
         )
       : null;
   const beforeOpening = account !== undefined && values.date < account.openingDate;
+  // Card expenses (#38): the card's default until the user picks.
+  const cardDefaults = values.kind === "expense" ? (account?.installments ?? null) : null;
+  const installments =
+    account && cardDefaults
+      ? effectiveInstallments(
+          values.installmentsChoice,
+          account.id,
+          cardDefaults,
+          values.isInternational,
+        )
+      : null;
 
   function submit() {
     setError(null);
     startTransition(async () => {
       // On success the action redirects; a result only comes back on error.
-      const { kind, amount, accountId, categoryId, toAccountId, date, note, labels } = values;
+      const { kind, amount, accountId, categoryId, toAccountId, date, note, labels, isInternational } =
+        values;
       let result;
       if (kind === "transfer") {
         const receivedAmount = crossCurrency ? received : "";
@@ -159,7 +182,17 @@ export function TransactionForm({
           ? await updateTransfer(transferGroupId, transfer, returnTo)
           : await createTransfer(transfer, returnTo);
       } else {
-        const entry = { kind, amount, accountId, categoryId, date, note, labels };
+        const entry = {
+          kind,
+          amount,
+          accountId,
+          categoryId,
+          date,
+          note,
+          labels,
+          installments: installments ?? undefined,
+          isInternational,
+        };
         result = transactionId
           ? await updateTransaction(transactionId, entry, returnTo)
           : await createTransaction(entry, returnTo);
@@ -345,6 +378,27 @@ export function TransactionForm({
                 : format(m.receivedHint, { account: toAccount.name, currency: toAccount.currency })}
           </p>
         </div>
+      ) : null}
+
+      {account && installments !== null ? (
+        <InstallmentsField
+          id="tx-installments"
+          installments={installments}
+          isInternational={values.isInternational}
+          onInstallmentsChange={(count) =>
+            set("installmentsChoice", { accountId: account.id, count })
+          }
+          onInternationalChange={(checked) =>
+            // The default changes with it, so a pick made before goes.
+            setValues((current) => ({
+              ...current,
+              isInternational: checked,
+              installmentsChoice: null,
+            }))
+          }
+          invalid={error === "invalidInstallments"}
+          messages={{ installments: m.installments, international: m.international }}
+        />
       ) : null}
 
       <div className="flex flex-col gap-2">
