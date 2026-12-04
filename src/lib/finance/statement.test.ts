@@ -10,6 +10,8 @@ import {
   cycleOf,
   installmentNumber,
   installmentPrincipal,
+  interestThrough,
+  purchaseProgress,
   statementDateIn,
   statementProjection,
   type CardPurchase,
@@ -321,5 +323,60 @@ describe("cardInterestPostings", () => {
 
   it("uses the statement month in the key", () => {
     expect(cardInterestKey("2026-02-28")).toBe("card_interest:2026-02");
+  });
+});
+
+describe("interestThrough", () => {
+  const cycle = cycleOf("2026-09-30", settings());
+  const daily = new D("1.2921").pow(new D(1).div(365)).minus(1);
+  /** 1.000.000 COP × daily rate × days, rounded half-up to the centavo. */
+  const expected = (pesos: number, days: number) =>
+    BigInt(daily.times(pesos * 100).times(days).toDecimalPlaces(0).toFixed(0));
+
+  it("accrues the cycle's first purchases up to the given day (inclusive)", () => {
+    const purchase: CardPurchase = { date: "2026-09-04", amount: cop(1_000_000), installments: 12, rateEa: BBVA_RATE };
+    // Sep 4 → Sep 10, both counted: 7 days.
+    expect(interestThrough([purchase], cycle, settings(), "2026-09-10")).toBe(expected(1_000_000, 7));
+    expect(interestThrough([purchase], cycle, settings({ interest_count_inclusive: false }), "2026-09-10")).toBe(
+      expected(1_000_000, 6),
+    );
+  });
+
+  it("ignores purchases after the given day", () => {
+    const later: CardPurchase = { date: "2026-09-20", amount: cop(1_000_000), installments: 12, rateEa: BBVA_RATE };
+    expect(interestThrough([later], cycle, settings(), "2026-09-10")).toBe(0n);
+  });
+
+  it("accrues an installment purchase from the cycle start", () => {
+    const old: CardPurchase = { date: "2026-08-10", amount: cop(1_200_000), installments: 12, rateEa: BBVA_RATE };
+    // 01 DE 12 on Sep 30: 1.200.000 still owed, Aug 30 → Sep 10 = 11 days.
+    expect(interestThrough([old], cycle, settings(), "2026-09-10")).toBe(expected(1_200_000, 11));
+    expect(interestThrough([old], cycle, settings(), "2026-08-30")).toBe(0n);
+  });
+
+  it("is the statement's interest on the statement date and stops there", () => {
+    expect(interestThrough(BBVA_STATEMENT, cycle, settings(), "2026-09-30")).toBe(cycleInterest(BBVA_STATEMENT, cycle, settings()));
+    expect(interestThrough(BBVA_STATEMENT, cycle, settings(), "2026-10-20")).toBe(688_392n);
+  });
+});
+
+describe("purchaseProgress", () => {
+  const purchase: CardPurchase = { date: "2026-09-04", amount: cop(1000), installments: 3, rateEa: BBVA_RATE };
+
+  it("is 00 DE n with everything owed before its first statement is billed", () => {
+    // The last closed statement is before the purchase.
+    expect(purchaseProgress(purchase, "2026-08-30", 30)).toEqual({ billed: 0, remaining: cop(1000) });
+    // Its own statement bills nothing yet (00 DE 03).
+    expect(purchaseProgress(purchase, "2026-09-30", 30)).toEqual({ billed: 0, remaining: cop(1000) });
+  });
+
+  it("counts the installments billed and the principal not yet billed", () => {
+    expect(purchaseProgress(purchase, "2026-10-30", 30)).toEqual({ billed: 1, remaining: minor(66_667n) });
+    expect(purchaseProgress(purchase, "2026-11-30", 30)).toEqual({ billed: 2, remaining: minor(33_333n) });
+  });
+
+  it("stops at n DE n with nothing left", () => {
+    expect(purchaseProgress(purchase, "2026-12-30", 30)).toEqual({ billed: 3, remaining: minor(0n) });
+    expect(purchaseProgress(purchase, "2027-06-30", 30)).toEqual({ billed: 3, remaining: minor(0n) });
   });
 });

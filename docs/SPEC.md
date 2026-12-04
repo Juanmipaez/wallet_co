@@ -408,6 +408,11 @@ Target: amount + category + save = **3 taps** for the common case.
 - **Account detail:** balance, simulated vs. last reconciled, transaction list, engine settings, "Reconcile" button, "Show the math" for any engine row.
   - *As built (#41):* under the balance, "Conciliada hoy con el banco" / "Conciliada con el banco el 2 dic" / "Aún no la has conciliado con el banco". "Conciliar" (hidden for archived accounts) opens `/accounts/[id]/reconcile`: one field, "¿Cuánto tienes según el banco?" or, for cards and loans, "¿Cuánto debes según el banco?" (positive, like the opening balance; a leading "−" is allowed). A live preview shows the app balance, the bank balance and the signed difference before confirming. Tapping a reconcile adjustment shows a hint and Delete only.
 - **Card detail:** current cycle spend, projected pago total / mínimo, interest so far this cycle, purchases with installments, leak alerts.
+  - *As built (#40):* on a set-up card's page, under the balance:
+    - **"Último corte"**: the last closed statement's pago total and mínimo and its due date, shown until the due date passes (and only if it billed anything). These are the statement's amounts; payments made since don't reduce them.
+    - **"Ciclo actual"**: next statement and due dates, purchases of the cycle so far (facturación), interest accrued up to today (`interestThrough`: the cycle formula counting days up to today), and the projected pago total and mínimo at the statement date, "if you don't buy anything else before the statement".
+    - **"Compras a cuotas"**: purchases with $n > 1$ that still have installments to bill, newest first, in the bank's format (`00 DE 12` = billed by the last closed statement), with a progress bar and the principal not yet billed (`purchaseProgress`). Hidden when there are none.
+    - The page reads the card's expenses from the last 50 months (a purchase can't bill longer than 48 statements) through RLS (`src/lib/db/card-purchases.ts`). Leak alerts are M4.
 - **Budget:** to-assign at top, categories with assigned / spent / left, expected income list, card coverage.
 
 ## 9. Budget: "plan & track"

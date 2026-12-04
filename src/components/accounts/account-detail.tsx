@@ -3,12 +3,15 @@ import Link from "next/link";
 
 import { AccountRates } from "@/components/accounts/account-rates";
 import { AccountTypeIcon } from "@/components/accounts/account-type-icon";
+import { CardInstallments } from "@/components/accounts/card-installments";
+import { CardStatement } from "@/components/accounts/card-statement";
 import { BackLink } from "@/components/shell/back-link";
 import { TransactionDayList } from "@/components/transactions/transaction-day-list";
 import { buttonVariants } from "@/components/ui/button";
 import { todayInTimeZone } from "@/lib/dates";
 import { listAccountRates } from "@/lib/db/account-rates";
 import { getAccount } from "@/lib/db/accounts";
+import { listCardPurchases } from "@/lib/db/card-purchases";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { listTransactions } from "@/lib/db/transactions";
 import {
@@ -17,6 +20,7 @@ import {
   parseInterestSettings,
 } from "@/lib/finance/engine-settings";
 import { formatMoney } from "@/lib/finance/money";
+import { cycleOf } from "@/lib/finance/statement";
 import { formatRateDate } from "@/lib/fx/notes";
 import { format, type Messages } from "@/lib/i18n";
 
@@ -53,13 +57,14 @@ export async function AccountDetail({
     engineKind === "card" ||
     (engineKind === "interest" && parseInterestSettings(account.engineSettings).interest_enabled);
 
-  const [{ transactions, hasMore }, rates] = await Promise.all([
+  const today = todayInTimeZone(new Date(), prefs.timezone);
+  const [{ transactions, hasMore }, rates, purchases] = await Promise.all([
     listTransactions({ accountId: account.id }),
     showRates ? listAccountRates(account.id) : Promise.resolve([]),
+    card ? listCardPurchases(account.id, today) : Promise.resolve([]),
   ]);
   const negative = account.balance < 0n;
   const returnTo = `/accounts/${account.id}`;
-  const today = todayInTimeZone(new Date(), prefs.timezone);
   // The balance is the app's simulation; this says how fresh the last check against the bank is.
   const reconciledDate = account.lastReconciledAt
     ? todayInTimeZone(new Date(account.lastReconciledAt), prefs.timezone)
@@ -143,6 +148,28 @@ export async function AccountDetail({
           </Link>
         </div>
       </section>
+
+      {card ? (
+        <>
+          <CardStatement
+            purchases={purchases}
+            settings={card}
+            today={today}
+            currency={account.currency}
+            locale={prefs.locale}
+            messages={m.card}
+          />
+          <CardInstallments
+            purchases={purchases}
+            lastStatement={cycleOf(today, card).start}
+            statementDay={card.statement_day}
+            today={today}
+            currency={account.currency}
+            locale={prefs.locale}
+            messages={m.card.installments}
+          />
+        </>
+      ) : null}
 
       {showRates ? (
         <AccountRates

@@ -125,8 +125,11 @@ export function installmentPrincipal(amount: Minor, installments: number, k: num
   );
 }
 
-/** One purchase's interest in a cycle, unrounded, in minor units. */
-function purchaseInterest(purchase: CardPurchase, cycle: Cycle, settings: StatementSettings): D {
+/**
+ * One purchase's interest in a cycle from its start through `asOf` (at most
+ * the statement date), unrounded, in minor units.
+ */
+function purchaseInterest(purchase: CardPurchase, cycle: Cycle, settings: StatementSettings, asOf: string): D {
   const zero = new D(0);
   if (purchase.installments <= 1 || !purchase.rateEa || purchase.rateEa.isZero()) return zero;
   const k = installmentNumber(purchase, cycle.statement, settings.statement_day);
@@ -135,12 +138,32 @@ function purchaseInterest(purchase: CardPurchase, cycle: Cycle, settings: Statem
   const daily = eaToDaily(purchase.rateEa, settings.interest_day_count);
   if (k === 0) {
     // 00 DE n: from the purchase to the statement, even though nothing is billed yet.
-    const days = daysBetween(purchase.date, cycle.statement) + (settings.interest_count_inclusive ? 1 : 0);
+    if (purchase.date > asOf) return zero;
+    const days = daysBetween(purchase.date, asOf) + (settings.interest_count_inclusive ? 1 : 0);
     return minorAsDecimal(purchase.amount).times(daily).times(days);
   }
-  // Installment k: the principal not billed before it, for the whole cycle.
+  // Installment k: the principal not billed before it, from the cycle start.
+  const days = daysBetween(cycle.start, asOf);
+  if (days <= 0) return zero;
   const remaining = minor(purchase.amount - principalBilledThrough(purchase.amount, purchase.installments, k - 1));
-  return minorAsDecimal(remaining).times(daily).times(daysBetween(cycle.start, cycle.statement));
+  return minorAsDecimal(remaining).times(daily).times(days);
+}
+
+/**
+ * The interest a cycle has accrued through `asOf` ("so far", on the card's
+ * page): the same formula as `cycleInterest`, counting days up to `asOf`
+ * instead of the statement date. A day past the statement counts as the
+ * statement date.
+ */
+export function interestThrough(
+  purchases: readonly CardPurchase[],
+  cycle: Cycle,
+  settings: StatementSettings,
+  asOf: string,
+): Minor {
+  const until = asOf < cycle.statement ? asOf : cycle.statement;
+  const total = purchases.reduce((sum, purchase) => sum.plus(purchaseInterest(purchase, cycle, settings, until)), new D(0));
+  return roundMinor(total);
 }
 
 /**
@@ -149,8 +172,24 @@ function purchaseInterest(purchase: CardPurchase, cycle: Cycle, settings: Statem
  * Purchases at 1 installment, at 0 % or without a rate charge none.
  */
 export function cycleInterest(purchases: readonly CardPurchase[], cycle: Cycle, settings: StatementSettings): Minor {
-  const total = purchases.reduce((sum, purchase) => sum.plus(purchaseInterest(purchase, cycle, settings)), new D(0));
-  return roundMinor(total);
+  return interestThrough(purchases, cycle, settings, cycle.statement);
+}
+
+/**
+ * How far a purchase on installments is, as of the last closed statement:
+ * installments billed (0..n: `billed DE n`) and the principal not billed yet.
+ */
+export function purchaseProgress(
+  purchase: CardPurchase,
+  lastStatement: string,
+  statementDay: number,
+): { billed: number; remaining: Minor } {
+  const k = installmentNumber(purchase, lastStatement, statementDay);
+  const billed = Math.min(Math.max(k, 0), purchase.installments);
+  return {
+    billed,
+    remaining: minor(purchase.amount - principalBilledThrough(purchase.amount, purchase.installments, billed)),
+  };
 }
 
 export type StatementProjection = {
