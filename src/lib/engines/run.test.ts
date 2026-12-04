@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance/decimal";
 import { minor, type Minor } from "@/lib/finance/money";
 
-import { runEngines, type EngineDeps, type InterestAccount, type InterestRow } from "./run";
+import type { CardPurchase } from "@/lib/finance/statement";
+
+import { runEngines, type CardAccount, type EngineDeps, type EngineRow, type InterestAccount } from "./run";
 
 /** 2026-12-03 00:10 in Bogotá (05:10 UTC), when Vercel Cron calls the job: yesterday is 2026-12-02. */
 const NOW = new Date("2026-12-03T05:10:00Z");
@@ -23,14 +25,50 @@ function cajita(overrides: Partial<InterestAccount> = {}): InterestAccount {
   };
 }
 
-type Tx = { accountId: string; date: string; amount: Minor; engineKey: string | null; categoryId: string | null };
+/** Made-up card set up like the BBVA one: corte 30, fecha límite 15, from 2026-09-01. */
+function card(overrides: Partial<CardAccount> = {}): CardAccount {
+  return {
+    id: "visa",
+    userId: "user-a",
+    openingDate: "2026-09-01",
+    engineSettings: { statement_day: 30, due_day: 15, default_installments: 12 },
+    timezone: "America/Bogota",
+    interestFeesCategoryId: "cat-fees",
+    ...overrides,
+  };
+}
+
+type Tx = {
+  accountId: string;
+  date: string;
+  amount: Minor;
+  engineKey: string | null;
+  categoryId: string | null;
+  kind?: EngineRow["kind"];
+};
 
 /** An in-memory transactions table with the (account, engine_key) unique rule. */
-function fakeDeps(accounts: InterestAccount[], transactions: Tx[] = []) {
+function fakeDeps(
+  accounts: InterestAccount[],
+  transactions: Tx[] = [],
+  cards: CardAccount[] = [],
+  purchases: Record<string, CardPurchase[]> = {},
+) {
   const table = [...transactions];
   const deps: EngineDeps = {
     async listInterestAccounts() {
       return accounts;
+    },
+    async listCardAccounts() {
+      return cards;
+    },
+    async cardActivity(accountId) {
+      return {
+        purchases: purchases[accountId] ?? [],
+        postedKeys: table
+          .filter((tx) => tx.accountId === accountId && tx.kind === "installment_interest")
+          .map((tx) => tx.engineKey!),
+      };
     },
     async dailyFlows(accountId) {
       const byDay = new Map<string, { flow: bigint; interest: bigint }>();
@@ -44,7 +82,7 @@ function fakeDeps(accounts: InterestAccount[], transactions: Tx[] = []) {
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([date, day]) => ({ date, flow: minor(day.flow), interest: minor(day.interest) }));
     },
-    async insertInterest(rows: InterestRow[]) {
+    async insertEngineRows(rows: EngineRow[]) {
       for (const row of rows) {
         const exists = table.some((tx) => tx.accountId === row.accountId && tx.engineKey === row.engineKey);
         if (!exists) {
@@ -54,6 +92,7 @@ function fakeDeps(accounts: InterestAccount[], transactions: Tx[] = []) {
             amount: row.amount,
             engineKey: row.engineKey,
             categoryId: row.categoryId,
+            kind: row.kind,
           });
         }
       }
@@ -156,9 +195,55 @@ describe("runEngines", () => {
 
   it("reports an insert failure for that account", async () => {
     const { deps } = fakeDeps([cajita()]);
-    deps.insertInterest = async () => {
+    deps.insertEngineRows = async () => {
       throw new Error("insert failed");
     };
     expect(await runEngines(NOW, deps)).toEqual([{ accountId: "cajita", ok: false, error: "insert failed" }]);
+  });
+
+  describe("card installment interest", () => {
+    /** 120.000 COP at 12 installments, 29,21 % E.A. (made up). */
+    const purchase: CardPurchase = {
+      date: "2026-09-04",
+      amount: minor(12_000_000n),
+      installments: 12,
+      rateEa: new D("0.2921"),
+    };
+
+    it("posts each statement's interest on its date, up to yesterday", async () => {
+      const { deps, table } = fakeDeps([], [], [card()], { visa: [purchase] });
+      const results = await runEngines(NOW, deps);
+      expect(results).toEqual([{ accountId: "visa", ok: true, through: "2026-12-02", posted: 3 }]);
+      expect(table.map((tx) => [tx.date, tx.engineKey, tx.kind, tx.categoryId])).toEqual([
+        ["2026-09-30", "card_interest:2026-09", "installment_interest", "cat-fees"],
+        ["2026-10-30", "card_interest:2026-10", "installment_interest", "cat-fees"],
+        ["2026-11-30", "card_interest:2026-11", "installment_interest", "cat-fees"],
+      ]);
+      expect(table.every((tx) => tx.amount < 0n)).toBe(true);
+    });
+
+    it("changes nothing when it runs twice", async () => {
+      const { deps, table } = fakeDeps([], [], [card()], { visa: [purchase] });
+      await runEngines(NOW, deps);
+      const afterFirst = structuredClone(table);
+      expect(await runEngines(NOW, deps)).toEqual([{ accountId: "visa", ok: true, through: "2026-12-02", posted: 0 }]);
+      expect(table).toEqual(afterFirst);
+    });
+
+    it("skips cards that aren't set up", async () => {
+      const { deps, table } = fakeDeps([], [], [card({ engineSettings: {} })], { visa: [purchase] });
+      expect(await runEngines(NOW, deps)).toEqual([]);
+      expect(table).toEqual([]);
+    });
+
+    it("reports a card without the interest_fees category and still posts savings interest", async () => {
+      const { deps, table } = fakeDeps([cajita()], [], [card({ interestFeesCategoryId: null })], { visa: [purchase] });
+      const results = await runEngines(NOW, deps);
+      expect(results).toEqual([
+        { accountId: "cajita", ok: true, through: "2026-12-02", posted: 5 },
+        { accountId: "visa", ok: false, error: "missing interest_fees category" },
+      ]);
+      expect(new Set(table.map((tx) => tx.accountId))).toEqual(new Set(["cajita"]));
+    });
   });
 });

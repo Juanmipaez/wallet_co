@@ -1,0 +1,256 @@
+import { addDays, daysBetween } from "./dates";
+import { D } from "./decimal";
+import type { CardSettings } from "./engine-settings";
+import { minor, minorAsDecimal, roundMinor, type Minor } from "./money";
+import { eaToDaily } from "./rates";
+import type { InterestPosting } from "./savings";
+
+/**
+ * Credit card statements (SPEC §6.3): which cycle a purchase falls in, the
+ * interest each cycle charges on purchases split into installments, and the
+ * statement's projected payments.
+ *
+ * A purchase is one expense for its full amount on the purchase date, so the
+ * card's balance already owes all of it. Billing an installment doesn't change
+ * the balance; only the cycle interest is posted (on the statement date).
+ *
+ * v1 assumes every earlier statement was paid as billed: no interest on an
+ * unpaid balance, no late interest (mora), no interest on the opening balance.
+ */
+
+/** A card expense and its `card_purchases` row. */
+export type CardPurchase = {
+  date: string;
+  /** What was bought, > 0 (the expense's amount without its sign). */
+  amount: Minor;
+  /** 1..48; an expense without a `card_purchases` row counts as 1. */
+  installments: number;
+  /** `rate_ea_at_purchase`: every installment uses it. Null (no rate yet): no interest. */
+  rateEa: D | null;
+};
+
+export type StatementSettings = Pick<
+  CardSettings,
+  "statement_day" | "due_day" | "interest_day_count" | "interest_count_inclusive"
+>;
+
+/** A billing cycle: purchases dated in (start, statement] belong to it. */
+export type Cycle = {
+  /** The previous statement date (not part of this cycle). */
+  start: string;
+  /** Fecha de corte. */
+  statement: string;
+  /** Fecha límite: the due day of the month after the statement. */
+  due: string;
+};
+
+type YearMonth = { year: number; month: number };
+
+function yearMonthOf(date: string): YearMonth {
+  return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) };
+}
+
+function shiftMonth({ year, month }: YearMonth, by: number): YearMonth {
+  const index = year * 12 + (month - 1) + by;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/** Months from one date's month to another's (2026-09-30 → 2026-11-01 = 2). */
+function monthsBetween(from: string, to: string): number {
+  const a = yearMonthOf(from);
+  const b = yearMonthOf(to);
+  return (b.year - a.year) * 12 + (b.month - a.month);
+}
+
+function lastDayOfMonth(year: number, month: number): number {
+  const next = shiftMonth({ year, month }, 1);
+  const firstOfNext = `${String(next.year).padStart(4, "0")}-${String(next.month).padStart(2, "0")}-01`;
+  return Number(addDays(firstOfNext, -1).slice(8, 10));
+}
+
+/** `day` of a month, capped at the month's last day (day 30 in February → the 28th or 29th). */
+export function statementDateIn(year: number, month: number, day: number): string {
+  const capped = Math.min(day, lastDayOfMonth(year, month));
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(capped).padStart(2, "0")}`;
+}
+
+/** The statement date that closes the cycle holding `date`. */
+function statementFor(date: string, statementDay: number): string {
+  const { year, month } = yearMonthOf(date);
+  const thisMonth = statementDateIn(year, month, statementDay);
+  if (date <= thisMonth) return thisMonth;
+  const next = shiftMonth({ year, month }, 1);
+  return statementDateIn(next.year, next.month, statementDay);
+}
+
+function statementMonthsAfter(statement: string, by: number, statementDay: number): string {
+  const { year, month } = shiftMonth(yearMonthOf(statement), by);
+  return statementDateIn(year, month, statementDay);
+}
+
+/** The cycle a date falls in: (previous statement, statement], with its due date. */
+export function cycleOf(date: string, settings: Pick<CardSettings, "statement_day" | "due_day">): Cycle {
+  const statement = statementFor(date, settings.statement_day);
+  const dueMonth = shiftMonth(yearMonthOf(statement), 1);
+  return {
+    start: statementMonthsAfter(statement, -1, settings.statement_day),
+    statement,
+    due: statementDateIn(dueMonth.year, dueMonth.month, settings.due_day),
+  };
+}
+
+/**
+ * Which installment of the purchase the statement bills: 0 on the purchase's
+ * own statement (`00 DE n`), then 1, 2, … n. Negative for a statement before
+ * the purchase; above n once it's fully billed.
+ */
+export function installmentNumber(purchase: CardPurchase, statement: string, statementDay: number): number {
+  return monthsBetween(statementFor(purchase.date, statementDay), statement);
+}
+
+/** Principal billed by installments 1..k: k/n of the amount, rounded half-up to the minor unit. */
+function principalBilledThrough(amount: Minor, installments: number, k: number): bigint {
+  const n = BigInt(installments);
+  return (2n * BigInt(k) * amount + n) / (2n * n);
+}
+
+/**
+ * Principal of installment k (1..n), fixed principal: each is ≈ amount / n,
+ * rounded so the n installments add up to the amount exactly.
+ */
+// UNVERIFIED: fixed principal for BBVA; check against a statement with `01 DE 12` lines (SPEC §6.3).
+export function installmentPrincipal(amount: Minor, installments: number, k: number): Minor {
+  return minor(
+    principalBilledThrough(amount, installments, k) - principalBilledThrough(amount, installments, k - 1),
+  );
+}
+
+/** One purchase's interest in a cycle, unrounded, in minor units. */
+function purchaseInterest(purchase: CardPurchase, cycle: Cycle, settings: StatementSettings): D {
+  const zero = new D(0);
+  if (purchase.installments <= 1 || !purchase.rateEa || purchase.rateEa.isZero()) return zero;
+  const k = installmentNumber(purchase, cycle.statement, settings.statement_day);
+  if (k < 0 || k > purchase.installments) return zero;
+
+  const daily = eaToDaily(purchase.rateEa, settings.interest_day_count);
+  if (k === 0) {
+    // 00 DE n: from the purchase to the statement, even though nothing is billed yet.
+    const days = daysBetween(purchase.date, cycle.statement) + (settings.interest_count_inclusive ? 1 : 0);
+    return minorAsDecimal(purchase.amount).times(daily).times(days);
+  }
+  // Installment k: the principal not billed before it, for the whole cycle.
+  const remaining = minor(purchase.amount - principalBilledThrough(purchase.amount, purchase.installments, k - 1));
+  return minorAsDecimal(remaining).times(daily).times(daysBetween(cycle.start, cycle.statement));
+}
+
+/**
+ * The interest a statement charges: Σ principal × daily rate × days, simple
+ * daily interest per purchase, rounded half-up once for the whole cycle.
+ * Purchases at 1 installment, at 0 % or without a rate charge none.
+ */
+export function cycleInterest(purchases: readonly CardPurchase[], cycle: Cycle, settings: StatementSettings): Minor {
+  const total = purchases.reduce((sum, purchase) => sum.plus(purchaseInterest(purchase, cycle, settings)), new D(0));
+  return roundMinor(total);
+}
+
+export type StatementProjection = {
+  cycle: Cycle;
+  /** Purchases dated in the cycle, every installment count. */
+  facturacion: Minor;
+  interest: Minor;
+  /** Principal of the installments this statement bills (01 DE n and on). */
+  installmentsDue: Minor;
+  /** Purchases of the cycle at 1 installment: billed whole. */
+  oneInstallmentCharges: Minor;
+  /** All principal still owed + interest (no fees in v1). */
+  pagoTotal: Minor;
+  /** Installments due + 1-installment charges + interest. */
+  pagoMinimo: Minor;
+};
+
+/** What the statement on `statement` will ask for (amounts > 0). */
+export function statementProjection(
+  purchases: readonly CardPurchase[],
+  statement: string,
+  settings: StatementSettings,
+): StatementProjection {
+  const cycle = cycleOf(statement, settings);
+  let facturacion = 0n;
+  let installmentsDue = 0n;
+  let oneInstallmentCharges = 0n;
+  let outstanding = 0n;
+
+  for (const purchase of purchases) {
+    const k = installmentNumber(purchase, cycle.statement, settings.statement_day);
+    if (k < 0) continue;
+    if (k === 0) facturacion += purchase.amount;
+    if (purchase.installments <= 1) {
+      // Billed whole on its own statement; earlier ones were paid.
+      if (k === 0) {
+        oneInstallmentCharges += purchase.amount;
+        outstanding += purchase.amount;
+      }
+      continue;
+    }
+    if (k > purchase.installments) continue;
+    if (k >= 1) installmentsDue += installmentPrincipal(purchase.amount, purchase.installments, k);
+    outstanding += purchase.amount - principalBilledThrough(purchase.amount, purchase.installments, Math.max(k - 1, 0));
+  }
+
+  const interest = cycleInterest(purchases, cycle, settings);
+  return {
+    cycle,
+    facturacion: minor(facturacion),
+    interest,
+    installmentsDue: minor(installmentsDue),
+    oneInstallmentCharges: minor(oneInstallmentCharges),
+    pagoTotal: minor(outstanding + interest),
+    pagoMinimo: minor(installmentsDue + oneInstallmentCharges + interest),
+  };
+}
+
+/** Idempotency key of the interest a statement charges: `card_interest:YYYY-MM`. */
+export function cardInterestKey(statement: string): string {
+  return `card_interest:${statement.slice(0, 7)}`;
+}
+
+export type CardInterestInput = {
+  settings: StatementSettings;
+  purchases: readonly CardPurchase[];
+  /** Statements before it are in the opening balance already. */
+  openingDate: string;
+  /** Keys of the `installment_interest` rows already on the card. */
+  postedKeys: readonly string[];
+  /** Last day to post: the user's yesterday. */
+  through: string;
+};
+
+/**
+ * The `installment_interest` postings still missing (amounts < 0): one per
+ * statement from the first one holding an interest-bearing purchase (and on or
+ * after the opening date) through `through`, dated on the statement. A
+ * statement with no interest, or already posted, posts nothing. Posted
+ * statements are never recomputed.
+ */
+export function cardInterestPostings(input: CardInterestInput): InterestPosting[] {
+  const { settings } = input;
+  const bearing = input.purchases.filter((purchase) => purchase.installments > 1);
+  if (bearing.length === 0) return [];
+
+  const firstPurchase = bearing.reduce((first, purchase) => (purchase.date < first ? purchase.date : first), bearing[0]!.date);
+  const fromPurchases = statementFor(firstPurchase, settings.statement_day);
+  const fromOpening = statementFor(input.openingDate, settings.statement_day);
+  const first = fromPurchases > fromOpening ? fromPurchases : fromOpening;
+
+  const posted = new Set(input.postedKeys);
+  const postings: InterestPosting[] = [];
+  for (let i = 0; ; i++) {
+    const statement = statementMonthsAfter(first, i, settings.statement_day);
+    if (statement > input.through) break;
+    const engineKey = cardInterestKey(statement);
+    if (posted.has(engineKey)) continue;
+    const interest = cycleInterest(bearing, cycleOf(statement, settings), settings);
+    if (interest > 0n) postings.push({ date: statement, amount: minor(-interest), engineKey });
+  }
+  return postings;
+}

@@ -308,6 +308,16 @@ $$I_{\text{cycle}} = \sum_p P_p \cdot i_d(\text{EA}_p) \cdot d_p, \qquad d_p = (
 - Bank interest = **6.892**. Model (B = 365, inclusive, simple daily) = **6.883,92**. Other variants: exclusive 6.497; B = 360 inclusive 6.979; compounded inclusive 6.931.
 - Test: model result within **±0,5 %** of 6.892. Pago total = 561.905; pago mínimo = 11.692 (= 4.800 + 6.892).
 
+As built (#39):
+- `src/lib/finance/statement.ts`: `cycleOf`, `installmentNumber`, `installmentPrincipal`, `cycleInterest`, `statementProjection`, `cardInterestPostings`. Dates are local `YYYY-MM-DD`; a statement day past the month's end is its last day (corte 30 → 28-02), and the next cycle starts there. The due date is `due_day` of the following month, capped the same way.
+- A purchase stays one expense for its full amount on its date, so the balance already owes it all; billing an installment changes nothing. The engine posts only the cycle interest.
+- Interest is simple daily interest per purchase, $P \cdot i_d \cdot d$, summed and rounded half-up **once per statement** (no carry needed). Each purchase uses its `rate_ea_at_purchase` for every installment; no rate (null), 0 % or 1 installment → no interest.
+  - First cycle (`00 DE n`): $d$ = statement − purchase, + 1 if `interest_count_inclusive`.
+  - Installment $k \ge 1$: on the principal not yet billed, $P - \text{round}((k-1)P/n)$, for the whole cycle: $d$ = statement − previous statement (the inclusive flag doesn't apply). Installments are rounded so the $n$ add up to $P$ exactly. Nothing after installment $n$.
+- Projection (amounts > 0): facturación = purchases dated in the cycle; `pago_total` = principal still owed (this cycle's purchases + the unbilled part of older installment purchases) + interest; `pago_minimo` = installments billed + this cycle's 1-installment purchases + interest. Fees are 0 in v1 (insurance-type charges are 1-installment purchases).
+- v1 assumes every earlier statement was paid as billed: no interest on an unpaid balance, no late interest (mora), none on the opening balance. Statements before the card's `opening_date` post nothing.
+- BBVA fixture (`statement.test.ts`): model interest **6.883,92** (−0,12 % vs 6.892); facturación 555.013 ✓. With the bank's interest the formulas give pago total 561.905 ✓ and pago mínimo 11.692 ✓; with the model's, 561.896,92 and 11.683,92.
+
 **Interest-leak alert:** if a card purchase has $n > 1$ and the user's history shows they pay `pago_total` every cycle, show "This purchase on n installments will cost ≈ $X in interest. Switch it to 1 installment in your bank app." (BBVA: app → card → *Cambio de plazo de una compra puntual*.)
 
 ### 6.4 GMF (4×1000)
@@ -329,6 +339,8 @@ As built (#36, ADR 0009):
 - For each account with an engine: compute all missing periods since the last engine row up to yesterday (catch-up), upsert by `engine_key`. **Idempotent** — running twice changes nothing.
 
 As built (#37, ADR 0010): `runEngines` in `src/lib/engines/run.ts`, with the database access injected (`src/app/api/cron/engines/db.ts`). "Yesterday" is each owner's, from `profiles.timezone`. Rows are inserted with `on conflict (account_id, engine_key) do nothing`. The job reads each account's money per day through `account_daily_flows` (service_role only), paged by 1.000. One failing account doesn't stop the rest; the route answers 502 with the failed account ids so the run shows as failed in Vercel. service_role has select on accounts, account_rates, categories, profiles and transactions and insert on transactions, never update or delete.
+
+Cards (#39): every unarchived `credit_card` with valid settings gets one `installment_interest` row per statement dated up to yesterday (amount < 0, dated on the statement, system category `interest_fees`, `engine_key = card_interest:YYYY-MM`), from the first statement holding a purchase with $n > 1$. Statements already posted are skipped and never recomputed: a backdated purchase doesn't change a posted statement; reconcile fixes the balance. service_role also has select on `card_purchases`.
 
 ## 7. Multi-currency
 

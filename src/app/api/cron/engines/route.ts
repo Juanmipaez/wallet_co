@@ -8,7 +8,8 @@ import { engineDeps } from "./db";
 
 /**
  * The nightly engine job (SPEC §6.5, ADR 0010): posts daily savings interest
- * (§6.2) up to each owner's yesterday. Vercel Cron calls it with GET at 05:10
+ * (§6.2) and credit card installment interest (§6.3) up to each owner's
+ * yesterday. Vercel Cron calls it with GET at 05:10
  * UTC (00:10 Bogotá; vercel.json) and the CRON_SECRET bearer token. Catches up
  * and skips what's already posted, so running it again (or by hand) is safe.
  * 502 when an account failed, so the run shows as failed in Vercel.
