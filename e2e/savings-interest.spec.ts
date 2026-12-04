@@ -4,7 +4,9 @@ import { todayInTimeZone } from "@/lib/dates";
 import { addDays } from "@/lib/finance/dates";
 import { D } from "@/lib/finance/decimal";
 import { formatMoney, minor } from "@/lib/finance/money";
+import { eaToMv, formatPercent } from "@/lib/finance/rates";
 import { dailySavingsInterest } from "@/lib/finance/savings";
+import { format } from "@/lib/i18n";
 
 import { runCron } from "./helpers/cron";
 import { m } from "./helpers/messages";
@@ -47,6 +49,14 @@ test("the nightly job posts daily interest once, however often it runs (#37)", a
   await page.getByLabel(r.rate, { exact: true }).fill("9,35");
   await page.getByLabel(r.effectiveFrom, { exact: true }).fill(opened);
   await page.getByRole("button", { name: r.save }).click();
+  // Wait for the saved rate, not the balance: that was on screen before saving,
+  // so it doesn't prove the rate exists when the job runs (#48).
+  const ea = new D("0.0935");
+  const shownRate = format(r.current, {
+    ea: formatPercent(ea, "es-CO"),
+    mv: formatPercent(eaToMv(ea), "es-CO"),
+  });
+  await expect(page.getByText(shownRate, { exact: true })).toBeVisible();
   await expect(balance(page, formatMoney(minor(200_000_000n), "COP", "es-CO"))).toBeVisible();
 
   // Three days earned: opened, opened + 1 and yesterday. Same engine as the job.
