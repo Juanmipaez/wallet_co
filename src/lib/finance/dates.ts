@@ -36,6 +36,11 @@ export function addDays(isoDate: string, days: number): string {
   return fromDayNumber(toDayNumber(isoDate) + days);
 }
 
+/** Days from `from` to `to`: 0 on the same day, negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return toDayNumber(to) - toDayNumber(from);
+}
+
 /** Every day from `from` to `through`, both included; empty when `through` is earlier. */
 export function eachDay(from: string, through: string): string[] {
   const days: string[] = [];

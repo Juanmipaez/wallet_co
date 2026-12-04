@@ -1,0 +1,325 @@
+import { describe, expect, it } from "vitest";
+
+import { D } from "./decimal";
+import { parseCardSettings, type CardSettings } from "./engine-settings";
+import { minor, type Minor } from "./money";
+import {
+  cardInterestKey,
+  cardInterestPostings,
+  cycleInterest,
+  cycleOf,
+  installmentNumber,
+  installmentPrincipal,
+  statementDateIn,
+  statementProjection,
+  type CardPurchase,
+} from "./statement";
+
+/** COP pesos → minor units (centavos). */
+const cop = (pesos: number): Minor => minor(BigInt(pesos) * 100n);
+
+function settings(overrides: Record<string, unknown> = {}): CardSettings {
+  const parsed = parseCardSettings({ statement_day: 30, due_day: 15, ...overrides });
+  if (!parsed) throw new Error("bad test settings");
+  return parsed;
+}
+
+const BBVA_RATE = new D("0.2921");
+
+/**
+ * SPEC §6.3 fixture: the real BBVA Visa statement with corte 30-09-2026 at
+ * 29,21 % E.A. Seventeen purchases at 12 installments, plus a 4.800 insurance
+ * charge at 1 installment, 0 % (its day isn't on the statement: made up).
+ */
+const BBVA_PURCHASES: CardPurchase[] = [
+  [4, 110000], [5, 13750], [5, 7450], [9, 24640], [9, 40850], [12, 12100], [12, 3915],
+  [13, 79500], [13, 85000], [13, 6698], [19, 4904], [20, 7917], [21, 54915], [22, 53604],
+  [24, 32000], [27, 7980], [27, 4990],
+].map(([day, pesos]) => ({
+  date: `2026-09-${String(day).padStart(2, "0")}`,
+  amount: cop(pesos!),
+  installments: 12,
+  rateEa: BBVA_RATE,
+}));
+const INSURANCE: CardPurchase = { date: "2026-09-15", amount: cop(4800), installments: 1, rateEa: new D(0) };
+const BBVA_STATEMENT = [...BBVA_PURCHASES, INSURANCE];
+
+/** Prints expected vs. actual (CLAUDE.md: show the numbers). */
+function report(label: string, expected: string, actual: string) {
+  console.info(`${label.padEnd(30)} expected ${expected.padStart(10)}   actual ${actual.padStart(10)}`);
+}
+const pesos = (value: Minor | bigint) => (Number(value) / 100).toFixed(2);
+
+describe("statementDateIn", () => {
+  it("is the statement day of the month", () => {
+    expect(statementDateIn(2026, 9, 30)).toBe("2026-09-30");
+    expect(statementDateIn(2026, 10, 15)).toBe("2026-10-15");
+  });
+
+  it("is the month's last day when the month is shorter", () => {
+    expect(statementDateIn(2026, 2, 30)).toBe("2026-02-28");
+    expect(statementDateIn(2028, 2, 30)).toBe("2028-02-29");
+    expect(statementDateIn(2026, 4, 31)).toBe("2026-04-30");
+    expect(statementDateIn(2026, 12, 31)).toBe("2026-12-31");
+  });
+});
+
+describe("cycleOf", () => {
+  it("puts a purchase in the cycle (previous statement, statement]", () => {
+    expect(cycleOf("2026-09-04", settings())).toEqual({
+      start: "2026-08-30",
+      statement: "2026-09-30",
+      due: "2026-10-15",
+    });
+  });
+
+  it("puts the statement day itself in its own cycle and the next day in the next", () => {
+    expect(cycleOf("2026-09-30", settings()).statement).toBe("2026-09-30");
+    expect(cycleOf("2026-10-01", settings()).statement).toBe("2026-10-30");
+  });
+
+  it("caps the statement day in February, and the cycle after starts there", () => {
+    expect(cycleOf("2026-02-10", settings())).toEqual({
+      start: "2026-01-30",
+      statement: "2026-02-28",
+      due: "2026-03-15",
+    });
+    expect(cycleOf("2026-03-01", settings())).toEqual({
+      start: "2026-02-28",
+      statement: "2026-03-30",
+      due: "2026-04-15",
+    });
+  });
+
+  it("moves a purchase after the 28th of February to March's cycle", () => {
+    expect(cycleOf("2026-02-28", settings()).statement).toBe("2026-02-28");
+    expect(cycleOf("2026-03-30", settings()).statement).toBe("2026-03-30");
+  });
+
+  it("crosses the year and caps the due day", () => {
+    expect(cycleOf("2026-12-31", settings())).toEqual({
+      start: "2026-12-30",
+      statement: "2027-01-30",
+      due: "2027-02-15",
+    });
+    expect(cycleOf("2027-01-05", settings({ due_day: 31 })).due).toBe("2027-02-28");
+  });
+});
+
+describe("installmentNumber", () => {
+  const purchase: CardPurchase = { date: "2026-09-04", amount: cop(120000), installments: 12, rateEa: BBVA_RATE };
+
+  it("is 0 on the purchase's own statement (00 DE 12) and counts up after", () => {
+    expect(installmentNumber(purchase, "2026-09-30", 30)).toBe(0);
+    expect(installmentNumber(purchase, "2026-10-30", 30)).toBe(1);
+    expect(installmentNumber(purchase, "2027-09-30", 30)).toBe(12);
+  });
+
+  it("is negative on a statement before the purchase", () => {
+    expect(installmentNumber(purchase, "2026-08-30", 30)).toBe(-1);
+  });
+});
+
+describe("installmentPrincipal", () => {
+  it("splits evenly when it can", () => {
+    expect(installmentPrincipal(cop(120000), 12, 1)).toBe(cop(10000));
+  });
+
+  it("rounds each installment so they add up to the purchase exactly", () => {
+    const amount = minor(1_000n);
+    const parts = [1, 2, 3].map((k) => installmentPrincipal(amount, 3, k));
+    expect(parts).toEqual([333n, 334n, 333n]);
+    expect(parts.reduce((a, b) => a + b, 0n)).toBe(1_000n);
+  });
+});
+
+describe("cycleInterest", () => {
+  it("BBVA fixture: within ±0,5 % of the bank's 6.892", () => {
+    const cycle = cycleOf("2026-09-30", settings());
+    const interest = cycleInterest(BBVA_STATEMENT, cycle, settings());
+    report("BBVA interest (COP)", pesos(cop(6892)), pesos(interest));
+    // Model (B = 365, inclusive, simple daily) = 6.883,92 (SPEC §6.3).
+    expect(interest).toBe(688_392n);
+    const off = Math.abs(Number(interest) - 689_200) / 689_200;
+    expect(off).toBeLessThanOrEqual(0.005);
+  });
+
+  it("matches the SPEC's other variants", () => {
+    const cycle = cycleOf("2026-09-30", settings());
+    const exclusive = cycleInterest(BBVA_STATEMENT, cycle, settings({ interest_count_inclusive: false }));
+    const b360 = cycleInterest(BBVA_STATEMENT, cycle, settings({ interest_day_count: 360 }));
+    report("exclusive (COP)", "6497", pesos(exclusive));
+    report("B = 360 inclusive (COP)", "6979", pesos(b360));
+    // The SPEC lists them in whole pesos (6.497,48 → 6.497; 6.979,57 → 6.979).
+    expect(exclusive / 100n).toBe(6497n);
+    expect(b360 / 100n).toBe(6979n);
+  });
+
+  it("charges nothing for 1 installment, a 0 % rate or no rate", () => {
+    const cycle = cycleOf("2026-09-30", settings());
+    const free: CardPurchase[] = [
+      { ...INSURANCE },
+      { date: "2026-09-10", amount: cop(100000), installments: 1, rateEa: BBVA_RATE },
+      { date: "2026-09-10", amount: cop(100000), installments: 12, rateEa: new D(0) },
+      { date: "2026-09-10", amount: cop(100000), installments: 12, rateEa: null },
+    ];
+    expect(cycleInterest(free, cycle, settings())).toBe(0n);
+  });
+
+  it("counts one day for a purchase on the statement day (inclusive), none exclusive", () => {
+    const cycle = cycleOf("2026-09-30", settings());
+    const lastDay: CardPurchase[] = [{ date: "2026-09-30", amount: cop(1_000_000), installments: 12, rateEa: BBVA_RATE }];
+    // 1.000.000 × ((1,2921)^(1/365) − 1) = 1.000.000 × 0,00070235 ≈ 702,35 COP
+    expect(cycleInterest(lastDay, cycle, settings())).toBe(70_235n);
+    expect(cycleInterest(lastDay, cycle, settings({ interest_count_inclusive: false }))).toBe(0n);
+  });
+
+  it("bills interest on the remaining principal over the whole cycle from installment 1 on (01 DE n)", () => {
+    // 120.000 at 12: installment 1 (Oct 30) on 120.000, installment 2 (Nov 30) on 110.000.
+    const purchase: CardPurchase = { date: "2026-09-04", amount: cop(120000), installments: 12, rateEa: BBVA_RATE };
+    const daily = new D("1.2921").pow(new D(1).div(365)).minus(1);
+    const oct = cycleOf("2026-10-30", settings());
+    const nov = cycleOf("2026-11-30", settings());
+    const expectedOct = BigInt(daily.times(12_000_000).times(30).toDecimalPlaces(0).toFixed(0));
+    const expectedNov = BigInt(daily.times(11_000_000).times(31).toDecimalPlaces(0).toFixed(0));
+    expect(cycleInterest([purchase], oct, settings())).toBe(expectedOct);
+    expect(cycleInterest([purchase], nov, settings())).toBe(expectedNov);
+    // The inclusive flag only adds the purchase day, never a day of a later cycle.
+    expect(cycleInterest([purchase], oct, settings({ interest_count_inclusive: false }))).toBe(expectedOct);
+  });
+
+  it("stops after the last installment is billed", () => {
+    const purchase: CardPurchase = { date: "2026-09-04", amount: cop(30000), installments: 3, rateEa: BBVA_RATE };
+    expect(cycleInterest([purchase], cycleOf("2026-12-30", settings()), settings())).toBeGreaterThan(0n); // 03 DE 03
+    expect(cycleInterest([purchase], cycleOf("2027-01-30", settings()), settings())).toBe(0n);
+  });
+
+  it("ignores purchases after the statement", () => {
+    const later: CardPurchase = { date: "2026-10-01", amount: cop(120000), installments: 12, rateEa: BBVA_RATE };
+    expect(cycleInterest([later], cycleOf("2026-09-30", settings()), settings())).toBe(0n);
+  });
+});
+
+describe("statementProjection", () => {
+  it("BBVA fixture: facturación, pago total and pago mínimo", () => {
+    const projection = statementProjection(BBVA_STATEMENT, "2026-09-30", settings());
+    const bankInterest = cop(6892);
+
+    report("facturación (COP)", "555013.00", pesos(projection.facturacion));
+    report("pago total, bank interest", "561905.00", pesos(projection.pagoTotal - projection.interest + bankInterest));
+    report("pago mínimo, bank interest", "11692.00", pesos(projection.pagoMinimo - projection.interest + bankInterest));
+    report("pago total, model interest", "—", pesos(projection.pagoTotal));
+    report("pago mínimo, model interest", "—", pesos(projection.pagoMinimo));
+
+    expect(projection.facturacion).toBe(cop(555013));
+    expect(projection.installmentsDue).toBe(0n); // every 12-installment line is 00 DE 12
+    expect(projection.oneInstallmentCharges).toBe(cop(4800));
+    // The formulas, with the bank's interest, give the statement's numbers exactly.
+    expect(projection.pagoTotal - projection.interest + bankInterest).toBe(cop(561905));
+    expect(projection.pagoMinimo - projection.interest + bankInterest).toBe(cop(11692));
+    // With the model's own interest (6.883,92).
+    expect(projection.interest).toBe(688_392n);
+    expect(projection.pagoTotal).toBe(cop(555013) + 688_392n);
+    expect(projection.pagoMinimo).toBe(cop(4800) + 688_392n);
+  });
+
+  it("bills installment 1 the next cycle and keeps the rest outstanding", () => {
+    const purchases: CardPurchase[] = [
+      { date: "2026-09-04", amount: cop(120000), installments: 12, rateEa: BBVA_RATE },
+      { date: "2026-09-15", amount: cop(4800), installments: 1, rateEa: new D(0) }, // paid with September's statement
+      { date: "2026-10-10", amount: cop(50000), installments: 1, rateEa: BBVA_RATE },
+    ];
+    const october = statementProjection(purchases, "2026-10-30", settings());
+    expect(october.cycle).toEqual({ start: "2026-09-30", statement: "2026-10-30", due: "2026-11-15" });
+    expect(october.facturacion).toBe(cop(50000));
+    expect(october.installmentsDue).toBe(cop(10000)); // 01 DE 12
+    expect(october.oneInstallmentCharges).toBe(cop(50000));
+    expect(october.pagoTotal).toBe(cop(120000) + cop(50000) + october.interest);
+    expect(october.pagoMinimo).toBe(cop(10000) + cop(50000) + october.interest);
+
+    const november = statementProjection(purchases, "2026-11-30", settings());
+    expect(november.installmentsDue).toBe(cop(10000)); // 02 DE 12
+    expect(november.pagoTotal).toBe(cop(110000) + november.interest);
+  });
+
+  it("is all zeros for a card with nothing on it", () => {
+    const empty = statementProjection([], "2026-09-30", settings());
+    expect([empty.facturacion, empty.interest, empty.pagoTotal, empty.pagoMinimo]).toEqual([0n, 0n, 0n, 0n]);
+  });
+});
+
+describe("cardInterestPostings", () => {
+  const purchase: CardPurchase = { date: "2026-09-04", amount: cop(120000), installments: 3, rateEa: BBVA_RATE };
+
+  it("posts each statement's interest as a negative amount on the statement date", () => {
+    const postings = cardInterestPostings({
+      settings: settings(),
+      purchases: [purchase],
+      openingDate: "2026-09-01",
+      postedKeys: [],
+      through: "2027-02-01",
+    });
+    expect(postings.map((posting) => [posting.date, posting.engineKey])).toEqual([
+      ["2026-09-30", "card_interest:2026-09"],
+      ["2026-10-30", "card_interest:2026-10"],
+      ["2026-11-30", "card_interest:2026-11"],
+      ["2026-12-30", "card_interest:2026-12"],
+    ]);
+    expect(postings.every((posting) => posting.amount < 0n)).toBe(true);
+    expect(postings[0]!.amount).toBe(-cycleInterest([purchase], cycleOf("2026-09-30", settings()), settings()));
+  });
+
+  it("only posts a statement once its date is on or before `through`", () => {
+    const input = { settings: settings(), purchases: [purchase], openingDate: "2026-09-01", postedKeys: [] };
+    expect(cardInterestPostings({ ...input, through: "2026-09-29" })).toEqual([]);
+    expect(cardInterestPostings({ ...input, through: "2026-09-30" }).map((p) => p.date)).toEqual(["2026-09-30"]);
+  });
+
+  it("skips statements already posted, so running twice posts nothing new", () => {
+    const postings = cardInterestPostings({
+      settings: settings(),
+      purchases: [purchase],
+      openingDate: "2026-09-01",
+      postedKeys: ["card_interest:2026-09", "card_interest:2026-11"],
+      through: "2026-12-01",
+    });
+    expect(postings.map((posting) => posting.engineKey)).toEqual(["card_interest:2026-10"]);
+  });
+
+  it("gives the same keys and amounts every time it runs over the same range", () => {
+    const input = {
+      settings: settings(),
+      purchases: [purchase],
+      openingDate: "2026-09-01",
+      postedKeys: [],
+      through: "2027-02-01",
+    };
+    expect(cardInterestPostings(input)).toEqual(cardInterestPostings(input));
+  });
+
+  it("posts nothing for statements before the opening date (the opening balance has them)", () => {
+    const postings = cardInterestPostings({
+      settings: settings(),
+      purchases: [purchase],
+      openingDate: "2026-10-30",
+      postedKeys: [],
+      through: "2026-12-01",
+    });
+    expect(postings.map((posting) => posting.date)).toEqual(["2026-10-30", "2026-11-30"]);
+  });
+
+  it("posts nothing when no purchase bears interest", () => {
+    const postings = cardInterestPostings({
+      settings: settings(),
+      purchases: [INSURANCE, { ...purchase, installments: 1 }],
+      openingDate: "2026-09-01",
+      postedKeys: [],
+      through: "2027-02-01",
+    });
+    expect(postings).toEqual([]);
+  });
+
+  it("uses the statement month in the key", () => {
+    expect(cardInterestKey("2026-02-28")).toBe("card_interest:2026-02");
+  });
+});
