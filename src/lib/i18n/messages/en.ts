@@ -382,6 +382,27 @@ export const en = {
       days: "Statement on day {statement} · Due on day {due}",
       last4: "Ends in {last4}",
       notConfigured: "The statement and due days are missing: add them in Edit account.",
+      lastStatement: {
+        title: "Last statement",
+        dates: "Statement {statement} · Pay by {due}",
+        total: "Full payment",
+        minimum: "Minimum payment",
+      },
+      cycle: {
+        title: "Current cycle",
+        dates: "Statement {statement} · Due {due}",
+        spend: "Purchases this cycle",
+        interestSoFar: "Interest so far",
+        total: "Projected full payment",
+        minimum: "Projected minimum payment",
+        assumption: "If you don't buy anything else before the statement.",
+      },
+      installments: {
+        title: "Installment purchases",
+        progress: "{billed} OF {count}",
+        remaining: "{amount} left",
+        noCategory: "Purchase",
+      },
     },
   },
   quickAdd: {

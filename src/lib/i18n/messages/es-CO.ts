@@ -381,6 +381,27 @@ export const esCO = {
       days: "Corte el día {statement} · Pago el día {due}",
       last4: "Termina en {last4}",
       notConfigured: "Falta el día de corte y de pago: agrégalos en Editar cuenta.",
+      lastStatement: {
+        title: "Último corte",
+        dates: "Corte {statement} · Paga hasta el {due}",
+        total: "Pago total",
+        minimum: "Pago mínimo",
+      },
+      cycle: {
+        title: "Ciclo actual",
+        dates: "Corte {statement} · Pago {due}",
+        spend: "Compras del ciclo",
+        interestSoFar: "Intereses hasta hoy",
+        total: "Pago total proyectado",
+        minimum: "Pago mínimo proyectado",
+        assumption: "Si no haces más compras antes del corte.",
+      },
+      installments: {
+        title: "Compras a cuotas",
+        progress: "{billed} DE {count}",
+        remaining: "Faltan {amount}",
+        noCategory: "Compra",
+      },
     },
   },
   quickAdd: {
