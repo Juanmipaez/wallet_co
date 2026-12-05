@@ -115,19 +115,20 @@ function toTransaction(row: TransactionRow): Transaction {
 
 /**
  * The user's latest transactions (RLS), newest first; optionally only one
- * account's, or only those with one label. `hasMore` is true when there are
- * older rows beyond the limit.
+ * account's, or only those with one label. At most `limit` rows (default
+ * TRANSACTIONS_LIMIT); `hasMore` is true when there are older rows beyond it.
  */
 export async function listTransactions(
-  options: { accountId?: string; labelId?: string } = {},
+  options: { accountId?: string; labelId?: string; limit?: number } = {},
 ): Promise<{ transactions: Transaction[]; hasMore: boolean }> {
+  const limit = options.limit ?? TRANSACTIONS_LIMIT;
   const supabase = await createClient();
   let query = supabase
     .from("transactions")
     .select(options.labelId ? `${COLUMNS}, ${LABEL_FILTER}` : COLUMNS)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(TRANSACTIONS_LIMIT + 1)
+    .limit(limit + 1)
     // Linked rows (GMF fees) show under their parent, not on their own.
     .is("parent_tx_id", null);
   if (options.accountId) query = query.eq("account_id", options.accountId);
@@ -135,8 +136,8 @@ export async function listTransactions(
   const { data, error } = await query.overrideTypes<TransactionRow[], { merge: false }>();
   if (error) throw error;
   return {
-    transactions: data.slice(0, TRANSACTIONS_LIMIT).map(toTransaction),
-    hasMore: data.length > TRANSACTIONS_LIMIT,
+    transactions: data.slice(0, limit).map(toTransaction),
+    hasMore: data.length > limit,
   };
 }
 

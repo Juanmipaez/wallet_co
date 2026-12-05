@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import {
   DEFAULT_CURRENCY,
   DEFAULT_LOCALE,
@@ -17,8 +19,12 @@ export type ProfilePrefs = {
   timezone: string;
 };
 
-/** The signed-in user's preferences, with SPEC defaults for anything missing. Reads the session. */
-export async function getProfilePrefs(): Promise<ProfilePrefs> {
+/**
+ * The signed-in user's preferences, with SPEC defaults for anything missing.
+ * Reads the session. Read once per request (React `cache`): Home's loaders
+ * all need it (#57).
+ */
+export const getProfilePrefs = cache(async (): Promise<ProfilePrefs> => {
   const user = await getCurrentUser();
   const supabase = await createClient();
   const { data } = await supabase
@@ -34,4 +40,4 @@ export async function getProfilePrefs(): Promise<ProfilePrefs> {
     locale: isLocale(data?.locale) ? data.locale : DEFAULT_LOCALE,
     timezone: data?.timezone ?? DEFAULT_TIMEZONE,
   };
-}
+});

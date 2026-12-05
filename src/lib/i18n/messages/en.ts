@@ -566,5 +566,23 @@ export const en = {
   home: {
     greeting:"Hi, {name}",
     greetingNoName: "Hi",
+    empty: "Add your first account to see your net worth, budget and transactions here.",
+    netWorth: "Net worth",
+    budget: {
+      title: "This month's budget",
+      spentOf: "Spent {spent} of {assigned}",
+      left: "{amount} left",
+      over: "{amount} over",
+      nothingAssigned: "You haven't assigned money this month yet. Tap to plan.",
+    },
+    nextCard: {
+      title: "Next card payment",
+      all: "See all",
+    },
+    recent: {
+      title: "Latest transactions",
+      all: "See all",
+      empty: "No transactions yet. Tap + to add the first one.",
+    },
   },
 } satisfies Messages;

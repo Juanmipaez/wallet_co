@@ -7,12 +7,10 @@ import { cycleOf } from "@/lib/finance/statement";
 import { formatRateDate } from "@/lib/fx/notes";
 import { format } from "@/lib/i18n";
 
-import { createAccount } from "./helpers/accounts";
+import { createAccount, createCard } from "./helpers/accounts";
 import { m } from "./helpers/messages";
 import { signUpAndOnboard } from "./helpers/sign-up";
 
-const a = m.accounts;
-const f = a.form;
 const b = m.budget;
 const c = b.cards;
 const e = b.expected;
@@ -23,20 +21,6 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 /** COP pesos → the app's display text. */
 const cop = (pesos: number) => formatMoney(minor(BigInt(pesos) * 100n), "COP", "es-CO");
-
-/** A card opened today owing `debt`, statement on the 20th, due on the 5th. */
-async function createCard(page: Page, name: string, debt: string, today: string) {
-  await page.goto("/accounts/new");
-  await page.getByLabel(f.name).fill(name);
-  await page.getByText(a.types.credit_card, { exact: true }).click();
-  await page.getByLabel(f.debt).fill(debt);
-  await page.getByLabel(f.date).fill(today);
-  await page.getByLabel(f.card.statementDay, { exact: true }).fill("20");
-  await page.getByLabel(f.card.dueDay, { exact: true }).fill("5");
-  await page.getByLabel(f.card.defaultInstallments, { exact: true }).fill("1");
-  await page.getByRole("button", { name: f.save }).click();
-  await page.waitForURL((url) => url.pathname === "/accounts");
-}
 
 function card(page: Page, name: string) {
   return page.getByTestId("card-coverage").filter({ hasText: name });
