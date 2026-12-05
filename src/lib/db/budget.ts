@@ -12,6 +12,7 @@ import {
   budgetMonths,
   budgetStart,
   expectedCover,
+  flexibleLeft,
   isBudgetCashType,
   isMonth,
   monthEnd,
@@ -19,6 +20,7 @@ import {
   monthStart,
   RECEIVED_KINDS,
   relyingCategories,
+  safeToSpend,
   SPENT_KINDS,
   spentByCategory,
   toBaseAtDates,
@@ -28,6 +30,7 @@ import {
   type DatedAssignment,
   type ExpectedCover,
   type DatedRateRow,
+  type SafeToSpend,
   type Month,
 } from "@/lib/finance/budget";
 import { FX_PIVOT } from "@/lib/finance/fx";
@@ -85,6 +88,8 @@ export type BudgetView = {
   /** Expense categories in tree order: each parent followed by its children. */
   lines: BudgetCategoryLine[];
   expected: BudgetExpected;
+  /** Safe to spend today (#55); null unless this is the current month. */
+  safeToSpend: SafeToSpend | null;
   /** Currencies left out of the totals because there's no rate for them. */
   missingRates: string[];
 };
@@ -280,6 +285,12 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
   const expectedTotal = toBase(pending);
   const cover = expectedCover(summary.toAssign, expectedTotal);
   const relying = relyingCategories(thisMonthDated, cover.covered);
+  const safe = safeToSpend({
+    month,
+    today,
+    flexibleLeft: flexibleLeft(budgetCategories(categories), thisMonth, spending.spent),
+    short: cover.short,
+  });
 
   return {
     month,
@@ -293,6 +304,7 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
     isFirstMonth: start === month,
     lines: budgetLines(categories, thisMonth, spending.spent, relying, prefs.locale),
     expected: { items: expectedItems, total: expectedTotal, ...cover },
+    safeToSpend: safe,
     missingRates: [...missing].sort(),
   };
 }
@@ -330,6 +342,11 @@ async function readRates(
   ];
 }
 
+/** Expense categories the budget plans for: "Ajustes" isn't something to plan for. */
+function budgetCategories(categories: readonly Category[]): Category[] {
+  return categories.filter((c) => c.kind === "expense" && c.systemKey !== "adjustments_out");
+}
+
 /**
  * Expense categories for the budget, in the categories screen's order (each
  * parent followed by its children): active ones, plus archived ones that
@@ -343,7 +360,7 @@ function budgetLines(
   relying: ReadonlySet<string>,
   locale: string,
 ): BudgetCategoryLine[] {
-  const expense = categories.filter((c) => c.kind === "expense" && c.systemKey !== "adjustments_out");
+  const expense = budgetCategories(categories);
   const assignedRollup = parentRollup(expense, assigned);
   const spentRollup = parentRollup(expense, spent);
   const zero = { own: minor(0n), total: minor(0n) };

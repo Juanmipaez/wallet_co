@@ -4,7 +4,7 @@
  * in through the months it asks for.
  */
 import type { AccountType } from "./accounts";
-import { addDays } from "./dates";
+import { addDays, daysBetween } from "./dates";
 import { D } from "./decimal";
 import { convertMinor, type FxRates } from "./fx";
 import { minor, sumMinor, type Minor } from "./money";
@@ -286,4 +286,61 @@ export function relyingCategories(assignments: readonly DatedAssignment[], cover
     left -= amount;
   }
   return relying;
+}
+
+export type FlexibleCategory = { id: string; parentId: string | null; isFixed: boolean };
+
+/**
+ * The flexible money still unspent this month (#55, SPEC §9). Categories are
+ * grouped by parent like the rows' bars: money assigned to a parent covers
+ * its children's spending. In each group only the flexible members
+ * (`isFixed` false) count, and a group never adds less than 0, so one
+ * overspent group doesn't eat into another's money. A child whose parent
+ * isn't listed is its own group.
+ */
+export function flexibleLeft(
+  categories: readonly FlexibleCategory[],
+  assigned: ReadonlyMap<string, Minor>,
+  spent: ReadonlyMap<string, Minor>,
+): Minor {
+  const ids = new Set(categories.map((c) => c.id));
+  const groups = new Map<string, bigint>();
+  for (const { id, parentId, isFixed } of categories) {
+    if (isFixed) continue;
+    const group = parentId !== null && ids.has(parentId) ? parentId : id;
+    const net = (assigned.get(id) ?? 0n) - (spent.get(id) ?? 0n);
+    groups.set(group, (groups.get(group) ?? 0n) + net);
+  }
+  let total = 0n;
+  for (const net of groups.values()) if (net > 0n) total += net;
+  return minor(total);
+}
+
+/** Days from `today` through the end of `month`, today included; null if today isn't in it. */
+export function daysLeftInMonth(month: Month, today: string): number | null {
+  if (monthOf(today) !== month) return null;
+  return daysBetween(today, monthEnd(month)) + 1;
+}
+
+export type SafeToSpend = {
+  /** Flexible money left, less assigned money that isn't there or expected. Never negative. */
+  available: Minor;
+  /** Days left in the month, today included. */
+  daysLeft: number;
+  /** available ÷ daysLeft, rounded down to the minor unit. */
+  perDay: Minor;
+};
+
+/**
+ * Safe to spend today (#55, SPEC §9): the flexible money left, less the
+ * month's `short` (over-assigned money that expected income doesn't cover,
+ * see expectedCover), split over the days left. Null when `today` isn't in
+ * `month`: it only makes sense for the current month.
+ */
+export function safeToSpend(input: { month: Month; today: string; flexibleLeft: Minor; short: Minor }): SafeToSpend | null {
+  const daysLeft = daysLeftInMonth(input.month, input.today);
+  if (daysLeft === null) return null;
+  const rest = input.flexibleLeft - (input.short > 0n ? input.short : 0n);
+  const available = rest > 0n ? rest : 0n;
+  return { available: minor(available), daysLeft, perDay: minor(available / BigInt(daysLeft)) };
 }

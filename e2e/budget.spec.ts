@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { todayInTimeZone } from "@/lib/dates";
+import { daysLeftInMonth, monthOf } from "@/lib/finance/budget";
 import { formatMoney, minor } from "@/lib/finance/money";
 import { format } from "@/lib/i18n";
 
@@ -131,5 +133,42 @@ test.describe("with its own user", () => {
     await page.goto("/budget");
     await expect(over).toBeVisible();
     await expect(toAssign(page)).toHaveText(cop(700_000));
+  });
+
+  test("shows what's safe to spend today from flexible categories (#55)", async ({ page, request }) => {
+    const user = `e2e-budget-safe-${test.info().project.name}-${Date.now()}@example.test`;
+    await signUpAndOnboard(page, request, user);
+    await createAccount(page, "Caja menor", "COP", "1m");
+
+    // The profile's default timezone decides "today".
+    const today = todayInTimeZone(new Date(), "America/Bogota");
+    const days = daysLeftInMonth(monthOf(today), today) ?? 0;
+    const s = b.safeToSpend;
+    const perDay = (pesos: number) => formatMoney(minor((BigInt(pesos) * 100n) / BigInt(days)), "COP", "es-CO");
+    const free = (pesos: number) =>
+      days === 1 ? format(s.lastDay, { amount: cop(pesos) }) : format(s.daysLeft, { amount: cop(pesos), days });
+    const safe = page.getByTestId("safe-to-spend");
+
+    await page.goto("/budget");
+    // Mercado is flexible; Vivienda is fixed by default and doesn't count.
+    await assign(page, "Mercado", "310k");
+    await assign(page, "Vivienda", "400k");
+    await quickExpense(page, ["1", "0", q.keys.thousands]);
+
+    await page.goto("/budget");
+    await expect(safe).toHaveText(perDay(300_000));
+    await expect(page.getByText(free(300_000))).toBeVisible();
+
+    // Over-assigned with nothing expected: the 110.000 that isn't there comes off.
+    await assign(page, "Transporte", "400k");
+    await expect(toAssign(page)).toHaveText(cop(-110_000));
+    await page.reload();
+    await expect(safe).toHaveText(perDay(590_000));
+    await expect(page.getByText(format(s.lowered, { amount: cop(110_000) }))).toBeVisible();
+
+    // Only for the current month.
+    await page.getByRole("link", { name: b.nextMonth }).click();
+    await expect(page.getByText(b.carryover)).toBeVisible();
+    await expect(safe).toHaveCount(0);
   });
 });

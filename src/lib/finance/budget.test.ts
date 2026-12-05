@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   addMonths,
   categoryProgress,
+  daysLeftInMonth,
   expectedCover,
+  flexibleLeft,
   parentRollup,
   relyingCategories,
+  safeToSpend,
   spentByCategory,
   budgetMonths,
   budgetStart,
@@ -405,5 +408,137 @@ describe("relyingCategories (#54)", () => {
     expect(relyingCategories(tied, m(10n))).toEqual(new Set(["a"]));
     expect(relyingCategories([...tied].reverse(), m(10n))).toEqual(new Set(["a"]));
     expect(relyingCategories([...assignments].reverse(), m(100_000_00n))).toEqual(new Set(["fun"]));
+  });
+});
+
+describe("flexibleLeft (#55)", () => {
+  const amounts = (entries: Record<string, bigint>) =>
+    new Map(Object.entries(entries).map(([id, value]) => [id, m(value)]));
+  const transport = { id: "transport", parentId: null, isFixed: false };
+  const taxi = { id: "taxi", parentId: "transport", isFixed: false };
+  const food = { id: "food", parentId: null, isFixed: false };
+  const rent = { id: "rent", parentId: null, isFixed: true };
+
+  it("lets money assigned to a parent cover its children's spending, like the row's bar", () => {
+    // $600.000 assigned to Transporte, $100.000 spent in Taxi y apps: $500.000 left.
+    const left = flexibleLeft([transport, taxi], amounts({ transport: 600_000_00n }), amounts({ taxi: 100_000_00n }));
+    expect(left).toBe(500_000_00n);
+  });
+
+  it("doesn't let an overspent group eat into another group's money", () => {
+    const left = flexibleLeft(
+      [transport, taxi, food],
+      amounts({ transport: 100_000_00n, food: 200_000_00n }),
+      amounts({ taxi: 150_000_00n, food: 50_000_00n }),
+    );
+    expect(left).toBe(150_000_00n);
+  });
+
+  it("counts a flexible group with spending and nothing assigned as 0", () => {
+    expect(flexibleLeft([food], amounts({}), amounts({ food: 80_000_00n }))).toBe(0n);
+  });
+
+  it("leaves out fixed categories, their money and their spending", () => {
+    const left = flexibleLeft(
+      [rent, food],
+      amounts({ rent: 1_500_000_00n, food: 600_000_00n }),
+      amounts({ rent: 1_500_000_00n, food: 100_000_00n }),
+    );
+    expect(left).toBe(500_000_00n);
+  });
+
+  it("leaves out a fixed child under a flexible parent", () => {
+    const home = { id: "home", parentId: null, isFixed: false };
+    const utilities = { id: "utilities", parentId: "home", isFixed: true };
+    const left = flexibleLeft(
+      [home, utilities],
+      amounts({ home: 300_000_00n, utilities: 200_000_00n }),
+      amounts({ home: 50_000_00n, utilities: 250_000_00n }),
+    );
+    expect(left).toBe(250_000_00n);
+  });
+
+  it("counts a flexible child under a fixed parent", () => {
+    const housing = { id: "housing", parentId: null, isFixed: true };
+    const decor = { id: "decor", parentId: "housing", isFixed: false };
+    const left = flexibleLeft(
+      [housing, decor],
+      amounts({ housing: 1_000_000_00n, decor: 100_000_00n }),
+      amounts({ housing: 1_000_000_00n, decor: 30_000_00n }),
+    );
+    expect(left).toBe(70_000_00n);
+  });
+
+  it("doesn't depend on the order of the categories", () => {
+    const left = flexibleLeft([taxi, transport], amounts({ transport: 600_000_00n }), amounts({ taxi: 100_000_00n }));
+    expect(left).toBe(500_000_00n);
+  });
+
+  it("treats a child whose parent isn't listed as its own group", () => {
+    const left = flexibleLeft([taxi], amounts({ taxi: 50_000_00n }), amounts({ taxi: 20_000_00n }));
+    expect(left).toBe(30_000_00n);
+  });
+});
+
+describe("daysLeftInMonth (#55)", () => {
+  it("counts today and the rest of the month", () => {
+    expect(daysLeftInMonth("2026-12", "2026-12-05")).toBe(27);
+    expect(daysLeftInMonth("2026-12", "2026-12-01")).toBe(31);
+  });
+
+  it("is 1 on the last day", () => {
+    expect(daysLeftInMonth("2026-12", "2026-12-31")).toBe(1);
+    expect(daysLeftInMonth("2028-02", "2028-02-29")).toBe(1);
+  });
+
+  it("is null when today isn't in the month", () => {
+    expect(daysLeftInMonth("2026-11", "2026-12-05")).toBeNull();
+    expect(daysLeftInMonth("2027-01", "2026-12-05")).toBeNull();
+  });
+});
+
+describe("safeToSpend (#55)", () => {
+  it("splits the flexible money left over the days left, today included", () => {
+    // $540.000 left on 5 Dec: 27 days, $20.000 a day.
+    expect(safeToSpend({ month: "2026-12", today: "2026-12-05", flexibleLeft: m(540_000_00n), short: m(0n) })).toEqual(
+      { available: 540_000_00n, daysLeft: 27, perDay: 20_000_00n },
+    );
+  });
+
+  it("is everything left on the last day of the month", () => {
+    expect(safeToSpend({ month: "2026-12", today: "2026-12-31", flexibleLeft: m(75_000_00n), short: m(0n) })).toEqual({
+      available: 75_000_00n,
+      daysLeft: 1,
+      perDay: 75_000_00n,
+    });
+  });
+
+  it("rounds down, so it never says more than there is", () => {
+    const result = safeToSpend({ month: "2026-12", today: "2026-12-29", flexibleLeft: m(100n), short: m(0n) });
+    expect(result?.perDay).toBe(33n);
+  });
+
+  it("takes out assigned money that isn't there or expected", () => {
+    const result = safeToSpend({
+      month: "2026-12",
+      today: "2026-12-22",
+      flexibleLeft: m(500_000_00n),
+      short: m(200_000_00n),
+    });
+    expect(result).toEqual({ available: 300_000_00n, daysLeft: 10, perDay: 30_000_00n });
+  });
+
+  it("is 0, never negative, when the shortfall is bigger than what's left", () => {
+    const result = safeToSpend({
+      month: "2026-12",
+      today: "2026-12-22",
+      flexibleLeft: m(100_000_00n),
+      short: m(200_000_00n),
+    });
+    expect(result).toEqual({ available: 0n, daysLeft: 10, perDay: 0n });
+  });
+
+  it("is null for a month other than today's", () => {
+    expect(safeToSpend({ month: "2027-01", today: "2026-12-05", flexibleLeft: m(100n), short: m(0n) })).toBeNull();
   });
 });

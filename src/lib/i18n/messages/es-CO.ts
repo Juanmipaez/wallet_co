@@ -475,6 +475,13 @@ export const esCO = {
     overspent: "Gastado {spent} · Te pasaste {left}",
     saving: "Guardando…",
     empty: "Aún no tienes categorías de gastos.",
+    safeToSpend: {
+      title: "Disponible para gastar hoy",
+      daysLeft: "{amount} libres para {days} días",
+      lastDay: "{amount} libres: hoy es el último día del mes",
+      hint: "De tus categorías flexibles. Los gastos fijos no cuentan.",
+      lowered: "Ya descuenta {amount} que asignaste y no tienes.",
+    },
     expected: {
       title: "Ingresos esperados",
       add: "Agregar ingreso esperado",
