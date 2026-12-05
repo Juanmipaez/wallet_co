@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ReceiveExpectedIncomeForm } from "@/components/budget/receive-expected-income-form";
 import { BackLink } from "@/components/shell/back-link";
 import { buttonVariants } from "@/components/ui/button";
-import { monthParam } from "@/lib/budget/month-param";
+import { FROM_HOME, monthParam, receiveReturnPath } from "@/lib/budget/month-param";
 import { todayInTimeZone } from "@/lib/dates";
 import { expectedIncomeOptions, getExpectedIncome } from "@/lib/db/expected-income";
 import { getProfilePrefs } from "@/lib/db/profile";
@@ -13,7 +13,8 @@ import { format, type Messages } from "@/lib/i18n";
 
 /**
  * "Mark received" for one item (#54): the income form pre-filled from it,
- * dated today. Render inside <Suspense>.
+ * dated today. With `?from=home` (#61) it goes back to Home. Render inside
+ * <Suspense>.
  */
 export async function ReceiveExpectedIncomeLoader({
   params,
@@ -24,14 +25,16 @@ export async function ReceiveExpectedIncomeLoader({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   messages: Messages["budget"]["expected"];
 }) {
-  const [{ id }, { month: requested }, prefs] = await Promise.all([params, searchParams, getProfilePrefs()]);
+  const [{ id }, { month: requested, from }, prefs] = await Promise.all([params, searchParams, getProfilePrefs()]);
   const today = todayInTimeZone(new Date(), prefs.timezone);
   const month = monthParam(requested, monthOf(today));
+  // Opened from Home (#61): go back there, not to the Budget.
+  const fromHome = from === FROM_HOME;
   const item = await getExpectedIncome(id);
 
   const header = (
     <div className="flex flex-col gap-1">
-      <BackLink href={`/budget?month=${month}`} label={m.back} />
+      <BackLink href={receiveReturnPath(month, from)} label={fromHome ? m.backHome : m.back} />
       <h2 className="font-heading text-xl font-semibold tracking-tight">{m.receive.title}</h2>
       {item ? (
         <p className="text-sm text-muted-foreground">
@@ -77,6 +80,7 @@ export async function ReceiveExpectedIncomeLoader({
       <ReceiveExpectedIncomeForm
         itemId={item.id}
         month={month}
+        from={fromHome ? FROM_HOME : undefined}
         defaults={{
           accountId: account?.id ?? "",
           amount: formatAmountInput(item.amount, item.currency),

@@ -430,6 +430,7 @@ Target: amount + category + save = **3 taps** for the common case.
     - **"Disponible para gastar hoy"**: the Budget screen's card (§9).
     - **"Presupuesto de este mes"**: "Gastado $X de $Y" (everything spent in any expense category vs. everything assigned this month), a bar and "Quedan $Z" or, in red, "Te pasaste $Z". With nothing assigned or spent it invites to plan. Taps through to Budget.
     - **"Próximo pago de tarjeta"**: the first card by due date from the coverage check (§9), as on Budget; "Ver todas" goes to Budget when more cards owe something. Hidden when no card owes anything.
+    - **"Ingresos por llegar"** (#61): expected income (§9) still `expected` and dated up to 7 days from today (`EXPECTED_DUE_SOON_DAYS`), overdue ones included, oldest first, so overdue items come first ("Pago proyecto · 3 dic · Nequi · Atrasado · $500.000"). Each has "Marcar recibido", which opens `/budget/expected/[id]/receive?from=home`: its back link and saving return to Home. The row itself doesn't open the edit form on Home; "Ver todos" goes to Budget. Hidden when nothing is due or overdue.
     - **"Últimos movimientos"**: the 5 newest, by day like Activity; "Ver todos" opens Activity. Editing one comes back to Home.
     - With no accounts yet, Home only offers "Agregar cuenta".
 - **Account detail:** balance, simulated vs. last reconciled, transaction list, engine settings, "Reconcile" button, "Show the math" for any engine row.

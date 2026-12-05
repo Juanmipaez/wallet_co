@@ -14,3 +14,6 @@ export type Currency = (typeof SUPPORTED_CURRENCIES)[number];
 
 export const DEFAULT_CURRENCY: Currency = "COP";
 export const DEFAULT_TIMEZONE = "America/Bogota";
+
+/** Home lists expected income dated up to this many days from today (#61, SPEC §8.3). */
+export const EXPECTED_DUE_SOON_DAYS = 7;

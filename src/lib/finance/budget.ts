@@ -344,3 +344,19 @@ export function safeToSpend(input: { month: Month; today: string; flexibleLeft: 
   const available = rest > 0n ? rest : 0n;
   return { available: minor(available), daysLeft, perDay: minor(available / BigInt(daysLeft)) };
 }
+
+/**
+ * Expected income due soon, for Home (#61, SPEC §8.3): items still
+ * `expected` and dated up to `days` after `today`, overdue ones included.
+ * Oldest first, so overdue items lead; same-day items keep their order.
+ */
+export function expectedDueSoon<T extends { date: string; status: string }>(
+  items: readonly T[],
+  today: string,
+  days: number,
+): T[] {
+  const through = addDays(today, days);
+  return items
+    .filter((item) => item.status === "expected" && item.date <= through)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}

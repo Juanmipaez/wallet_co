@@ -508,6 +508,7 @@ export const en = {
       restoring: "Restoring…",
       edit: "Edit {name}",
       back: "Budget",
+      backHome: "Home",
       notFound: "This expected income no longer exists.",
       notEditable: "This income isn't pending anymore, so it can't be edited.",
       form: {
@@ -577,6 +578,10 @@ export const en = {
     },
     nextCard: {
       title: "Next card payment",
+      all: "See all",
+    },
+    expectedDue: {
+      title: "Income coming up",
       all: "See all",
     },
     recent: {
