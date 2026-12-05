@@ -468,6 +468,8 @@ export const esCO = {
     categories: "Gastos",
     assignLabel: "Asignado a {category}",
     withChildren: "{amount} con subcategorías",
+    spentLeft: "Gastado {spent} · Quedan {left}",
+    overspent: "Gastado {spent} · Te pasaste {left}",
     saving: "Guardando…",
     empty: "Aún no tienes categorías de gastos.",
     errors: {

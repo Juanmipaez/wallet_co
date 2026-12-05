@@ -40,7 +40,7 @@ export async function BudgetOverview({
           <p className="py-8 text-center text-sm text-muted-foreground">{m.empty}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-border">
-            {view.lines.map(({ category, own, total }) => (
+            {view.lines.map(({ category, own, progress }) => (
               <AssignmentRow
                 key={`${view.month}-${category.id}-${own}`}
                 month={view.month}
@@ -51,7 +51,10 @@ export async function BudgetOverview({
                 isChild={category.parentId !== null}
                 archived={category.archived}
                 own={own.toString()}
-                total={total.toString()}
+                total={progress.assigned.toString()}
+                spent={progress.spent.toString()}
+                left={progress.left.toString()}
+                percent={progress.percent}
                 currency={view.baseCurrency}
                 locale={view.locale}
                 messages={m}

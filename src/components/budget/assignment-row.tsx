@@ -10,9 +10,10 @@ import { formatAmountInput, formatMoney, minor, toMinor } from "@/lib/finance/mo
 import { format, type Messages } from "@/lib/i18n";
 
 /**
- * One expense category with the money assigned to it this month (#52). The
- * field holds the category's own amount and saves when it loses focus or on
- * Enter; a parent also shows its total with its subcategories. The page
+ * One expense category with the money assigned to it this month (#52) and
+ * what's been spent from it (#53). The field holds the category's own amount
+ * and saves when it loses focus or on Enter; a parent also shows its total
+ * with its subcategories, and its spending includes theirs. The page
  * re-renders after saving, and the row is keyed by the saved amount, so its
  * state starts over from the stored value.
  */
@@ -26,6 +27,9 @@ export function AssignmentRow({
   archived,
   own,
   total,
+  spent,
+  left,
+  percent,
   currency,
   locale,
   messages: m,
@@ -40,12 +44,20 @@ export function AssignmentRow({
   /** Minor units as exact integer strings (a bigint can't be passed to a client component). */
   own: string;
   total: string;
+  spent: string;
+  left: string;
+  /** Share of the assigned money spent, 0–100 (for the bar). */
+  percent: number;
   currency: string;
   locale: string;
   messages: Messages["budget"];
 }) {
   const saved = toMinor(own);
   const totalMinor = toMinor(total);
+  const spentMinor = toMinor(spent);
+  const leftMinor = toMinor(left);
+  const money = (value: bigint) => formatMoney(minor(value), currency, locale);
+  const overspent = leftMinor < 0n;
   const [text, setText] = useState(saved === 0n ? "" : formatAmountInput(saved, currency));
   const [error, setError] = useState<AssignmentErrorKey | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -102,8 +114,28 @@ export function AssignmentRow({
       </div>
       {totalMinor !== saved ? (
         <p className="text-right text-xs text-muted-foreground">
-          {format(m.withChildren, { amount: formatMoney(minor(totalMinor), currency, locale) })}
+          {format(m.withChildren, { amount: money(totalMinor) })}
         </p>
+      ) : null}
+      {totalMinor > 0n || spentMinor !== 0n ? (
+        <div className={`flex flex-col gap-1 ${isChild ? "pl-11" : "pl-13"}`}>
+          {/* The text below says the same: the bar is decoration. */}
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div
+              className={`h-full rounded-full ${overspent ? "bg-destructive" : "bg-primary"}`}
+              style={{ width: `${percent}%` }}
+            />
+          </div>
+          <p
+            data-testid={`progress-${categoryId}`}
+            className={`text-xs tabular-nums ${overspent ? "text-destructive" : "text-muted-foreground"}`}
+          >
+            {format(overspent ? m.overspent : m.spentLeft, {
+              spent: money(spentMinor),
+              left: money(overspent ? -leftMinor : leftMinor),
+            })}
+          </p>
+        </div>
       ) : null}
       {error ? (
         <p role="alert" className="text-right text-xs text-destructive">

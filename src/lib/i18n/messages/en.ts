@@ -469,6 +469,8 @@ export const en = {
     categories: "Spending",
     assignLabel: "Assigned to {category}",
     withChildren: "{amount} with subcategories",
+    spentLeft: "Spent {spent} · {left} left",
+    overspent: "Spent {spent} · {left} over",
     saving: "Saving…",
     empty: "You don't have any spending categories yet.",
     errors: {

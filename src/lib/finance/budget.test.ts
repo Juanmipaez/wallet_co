@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   addMonths,
-  assignedRollup,
+  categoryProgress,
+  parentRollup,
+  spentByCategory,
   budgetMonths,
   budgetStart,
   isBudgetCashType,
@@ -208,7 +210,7 @@ describe("budgetMonths", () => {
   });
 });
 
-describe("assignedRollup", () => {
+describe("parentRollup", () => {
   const categories = [
     { id: "food", parentId: null },
     { id: "market", parentId: "food" },
@@ -217,7 +219,7 @@ describe("assignedRollup", () => {
   ];
 
   it("adds children's amounts to their parent's own amount", () => {
-    const rollup = assignedRollup(
+    const rollup = parentRollup(
       categories,
       new Map([
         ["food", m(100n)],
@@ -231,7 +233,122 @@ describe("assignedRollup", () => {
   });
 
   it("works when only children have money", () => {
-    const rollup = assignedRollup(categories, new Map([["market", m(50n)]]));
+    const rollup = parentRollup(categories, new Map([["market", m(50n)]]));
     expect(rollup.get("food")).toEqual({ own: 0n, total: 50n });
+  });
+});
+
+describe("spentByCategory", () => {
+  const row = (categoryId: string | null, kind: string, amount: bigint, currency = "COP", date = "2026-12-05") => ({
+    categoryId,
+    kind,
+    date,
+    currency,
+    amount: m(amount),
+  });
+
+  it("adds each category's expenses as positive amounts", () => {
+    // Mercado: 120.000 + 45.500.
+    const result = spentByCategory(
+      [row("market", "expense", -12_000_000n), row("market", "expense", -4_550_000n)],
+      "other",
+      "COP",
+      ROWS,
+    );
+    expect(result.spent.get("market")).toBe(16_550_000n);
+    expect(result.missing).toEqual([]);
+  });
+
+  it("counts GMF and card interest in their category", () => {
+    const result = spentByCategory(
+      [row("fees", "fee", -40_000n), row("fees", "installment_interest", -689_200n)],
+      "other",
+      "COP",
+      ROWS,
+    );
+    expect(result.spent.get("fees")).toBe(729_200n);
+  });
+
+  it("ignores transfers, adjustments and income", () => {
+    const result = spentByCategory(
+      [
+        row(null, "transfer", -50_000_000n),
+        row("adjust", "adjustment", -1_000_000n),
+        row("salary", "income", 400_000_000n),
+        row("savings", "interest", 500_000n),
+      ],
+      "other",
+      "COP",
+      ROWS,
+    );
+    expect(result.spent.size).toBe(0);
+  });
+
+  it("converts at the purchase date's rate", () => {
+    // US$25 card purchase on 9 Dec at 4.000 COP/USD = 100.000.
+    const result = spentByCategory([row("travel", "expense", -2_500n, "USD", "2026-12-09")], "other", "COP", ROWS);
+    expect(result.spent.get("travel")).toBe(10_000_000n);
+  });
+
+  it("puts expenses without a category in the fallback one", () => {
+    const result = spentByCategory([row(null, "expense", -100n)], "other", "COP", ROWS);
+    expect(result.spent.get("other")).toBe(100n);
+  });
+
+  it("reports currencies without a rate and leaves them out", () => {
+    const result = spentByCategory([row("travel", "expense", -100n, "MXN")], "other", "COP", ROWS);
+    expect(result.spent.get("travel")).toBe(0n);
+    expect(result.missing).toEqual(["MXN"]);
+  });
+});
+
+describe("categoryProgress", () => {
+  it("is what's left of the assigned money", () => {
+    expect(categoryProgress(m(30_000_000n), m(16_550_000n))).toEqual({
+      assigned: 30_000_000n,
+      spent: 16_550_000n,
+      left: 13_450_000n,
+      percent: 55,
+    });
+  });
+
+  it("goes negative and caps the bar when overspent", () => {
+    expect(categoryProgress(m(10_000_000n), m(13_000_000n))).toEqual({
+      assigned: 10_000_000n,
+      spent: 13_000_000n,
+      left: -3_000_000n,
+      percent: 100,
+    });
+  });
+
+  it("is a full bar when there's spending but nothing assigned", () => {
+    expect(categoryProgress(m(0n), m(500n)).percent).toBe(100);
+    expect(categoryProgress(m(0n), m(500n)).left).toBe(-500n);
+  });
+
+  it("is an empty bar with nothing assigned or spent", () => {
+    expect(categoryProgress(m(0n), m(0n))).toEqual({ assigned: 0n, spent: 0n, left: 0n, percent: 0 });
+  });
+
+  it("rounds the bar down, so it's only full when all is spent", () => {
+    expect(categoryProgress(m(1_000n), m(999n)).percent).toBe(99);
+  });
+});
+
+describe("parentRollup with spending", () => {
+  it("adds children's spending to the parent's own", () => {
+    const rollup = parentRollup(
+      [
+        { id: "food", parentId: null },
+        { id: "market", parentId: "food" },
+        { id: "restaurants", parentId: "food" },
+      ],
+      new Map([
+        ["food", m(1_000n)],
+        ["market", m(16_550_000n)],
+        ["restaurants", m(4_000_000n)],
+      ]),
+    );
+    expect(rollup.get("food")?.total).toBe(20_551_000n);
   });
 });

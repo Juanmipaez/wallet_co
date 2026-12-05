@@ -3,11 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { formatMoney, minor } from "@/lib/finance/money";
 import { format } from "@/lib/i18n";
 
+import { createAccount } from "./helpers/accounts";
 import { m } from "./helpers/messages";
 import { signUpAndOnboard } from "./helpers/sign-up";
 
 const a = m.accounts;
 const b = m.budget;
+const q = m.quickAdd;
 
 /** COP pesos → the app's display text, e.g. 700000 → "$ 700.000". */
 const cop = (pesos: number) => formatMoney(minor(BigInt(pesos) * 100n), "COP", "es-CO");
@@ -22,6 +24,34 @@ async function assign(page: Page, category: string, amount: string) {
   await field.fill(amount);
   await field.press("Enter");
   await expect(page.getByText(b.saving)).toBeHidden();
+}
+
+async function openQuickAdd(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: q.open, exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: q.title });
+  await expect(sheet.getByRole("button", { name: q.more, exact: true })).toBeVisible();
+  return sheet;
+}
+
+/** Records an expense in "Mercado" through quick-add, from the default account. */
+async function quickExpense(page: Page, keys: string[]) {
+  const sheet = await openQuickAdd(page);
+  for (const key of keys) await sheet.getByRole("button", { name: key, exact: true }).click();
+  await sheet.getByRole("button", { name: q.more, exact: true }).click();
+  await sheet.getByRole("button", { name: "Mercado", exact: true }).click();
+  await sheet.getByRole("button", { name: q.save, exact: true }).click();
+  await expect(page.getByText(q.savedExpense)).toBeVisible();
+}
+
+/** Records a transfer from the default account to `to` through quick-add. */
+async function quickTransfer(page: Page, keys: string[], to: string) {
+  const sheet = await openQuickAdd(page);
+  await sheet.getByText(q.transfer, { exact: true }).click();
+  for (const key of keys) await sheet.getByRole("button", { name: key, exact: true }).click();
+  await sheet.getByRole("group", { name: q.to }).getByRole("button", { name: to, exact: true }).click();
+  await sheet.getByRole("button", { name: q.save, exact: true }).click();
+  await expect(sheet).toBeHidden();
 }
 
 test.describe("with its own user", () => {
@@ -74,5 +104,32 @@ test.describe("with its own user", () => {
     await expect(page.getByText(b.carryover)).toBeVisible();
     await expect(toAssign(page)).toHaveText(cop(700_000));
     await expect(page.getByLabel(format(b.assignLabel, { category: "Mercado" }), { exact: true })).toHaveValue("");
+  });
+
+  test("each category shows what's spent and what's left (#53)", async ({ page, request }) => {
+    const user = `e2e-budget-spent-${test.info().project.name}-${Date.now()}@example.test`;
+    await signUpAndOnboard(page, request, user);
+    await createAccount(page, "Caja menor", "COP", "1m");
+    await createAccount(page, "Alcancía", "COP", "0");
+
+    await page.goto("/budget");
+    await assign(page, "Mercado", "300k");
+
+    await quickExpense(page, ["5", "0", q.keys.thousands]);
+    await page.goto("/budget");
+    await expect(page.getByText(format(b.spentLeft, { spent: cop(50_000), left: cop(250_000) }))).toBeVisible();
+
+    // Spending more than assigned: red, with how much over.
+    await quickExpense(page, ["3", "0", "0", q.keys.thousands]);
+    await page.goto("/budget");
+    const over = page.getByText(format(b.overspent, { spent: cop(350_000), left: cop(50_000) }));
+    await expect(over).toBeVisible();
+    await expect(over).toHaveClass(/text-destructive/);
+
+    // A transfer is neither spending nor money received.
+    await quickTransfer(page, ["1", "0", "0", q.keys.thousands], "Alcancía");
+    await page.goto("/budget");
+    await expect(over).toBeVisible();
+    await expect(toAssign(page)).toHaveText(cop(700_000));
   });
 });
