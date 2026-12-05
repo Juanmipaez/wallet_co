@@ -1,4 +1,5 @@
 import { AssignmentRow } from "@/components/budget/assignment-row";
+import { ExpectedIncomeList } from "@/components/budget/expected-income-list";
 import { MonthSwitcher } from "@/components/budget/month-switcher";
 import { ToAssignCard } from "@/components/budget/to-assign-card";
 import { getBudgetView } from "@/lib/db/budget";
@@ -30,7 +31,17 @@ export async function BudgetOverview({
         currency={view.baseCurrency}
         locale={view.locale}
         missingRates={view.missingRates}
+        covered={view.expected.covered}
+        short={view.expected.short}
         messages={m}
+      />
+      <ExpectedIncomeList
+        expected={view.expected}
+        month={view.month}
+        today={view.today}
+        currency={view.baseCurrency}
+        locale={view.locale}
+        messages={m.expected}
       />
       <section className="flex flex-col gap-2" aria-labelledby="budget-categories">
         <h3 id="budget-categories" className="text-sm font-medium text-muted-foreground">
@@ -40,7 +51,7 @@ export async function BudgetOverview({
           <p className="py-8 text-center text-sm text-muted-foreground">{m.empty}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-border">
-            {view.lines.map(({ category, own, progress }) => (
+            {view.lines.map(({ category, own, progress, relying }) => (
               <AssignmentRow
                 key={`${view.month}-${category.id}-${own}`}
                 month={view.month}
@@ -55,6 +66,7 @@ export async function BudgetOverview({
                 spent={progress.spent.toString()}
                 left={progress.left.toString()}
                 percent={progress.percent}
+                relying={relying}
                 currency={view.baseCurrency}
                 locale={view.locale}
                 messages={m}

@@ -3,13 +3,18 @@ import { formatMoney, minor } from "@/lib/finance/money";
 import { formatCurrencyList } from "@/lib/fx/notes";
 import { format, type Messages } from "@/lib/i18n";
 
-/** "Por asignar" with how it's made up (SPEC §9). Red when more is assigned than there is. */
+/**
+ * "Por asignar" with how it's made up (SPEC §9). Red when more is assigned
+ * than there is; amber when expected income makes up the difference (#54).
+ */
 export function ToAssignCard({
   summary,
   isFirstMonth,
   currency,
   locale,
   missingRates,
+  covered,
+  short,
   messages: m,
 }: {
   summary: BudgetMonthSummary;
@@ -17,10 +22,16 @@ export function ToAssignCard({
   currency: string;
   locale: string;
   missingRates: readonly string[];
+  /** The part of a negative To assign that expected income makes up. */
+  covered: bigint;
+  /** The part that nothing makes up. */
+  short: bigint;
   messages: Messages["budget"];
 }) {
   const money = (value: bigint) => formatMoney(minor(value), currency, locale);
   const negative = summary.toAssign < 0n;
+  const relying = negative && covered > 0n;
+  const tone = !negative ? "" : relying && short === 0n ? "text-amber-700 dark:text-amber-400" : "text-destructive";
 
   return (
     <section className="rounded-xl border border-border p-4" aria-labelledby="to-assign-label">
@@ -29,13 +40,20 @@ export function ToAssignCard({
       </p>
       <p
         data-testid="to-assign"
-        className={`font-heading text-3xl font-semibold tracking-tight tabular-nums ${
-          negative ? "text-destructive" : ""
-        }`}
+        className={`font-heading text-3xl font-semibold tracking-tight tabular-nums ${tone}`}
       >
         {money(summary.toAssign)}
       </p>
-      {negative ? (
+      {relying ? (
+        <>
+          <p data-testid="relying-on-expected" className="mt-1 text-sm text-amber-700 dark:text-amber-400">
+            {format(m.relyingOnExpected, { amount: money(covered) })}
+          </p>
+          {short > 0n ? (
+            <p className="mt-1 text-sm text-destructive">{format(m.shortEvenWithExpected, { amount: money(short) })}</p>
+          ) : null}
+        </>
+      ) : negative ? (
         <p className="mt-1 text-sm text-destructive">{format(m.overAssigned, { amount: money(-summary.toAssign) })}</p>
       ) : summary.toAssign === 0n && summary.assigned > 0n ? (
         <p className="mt-1 text-sm text-muted-foreground">{m.allAssigned}</p>

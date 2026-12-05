@@ -137,6 +137,50 @@ isOneToOne: false
       referencedColumns: ["category_id"]
     }
                   ]
+                },"expected_income": {
+                  Row: {
+                    "account_id": string | null,"amount_minor": number,"category_id": string | null,"created_at": string,"currency": string,"date": string,"id": string,"note": string | null,"received_tx_id": string | null,"status": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id"?: string | null,"amount_minor": number,"category_id"?: string | null,"created_at"?: string,"currency": string,"date": string,"id"?: string,"note"?: string | null,"received_tx_id"?: string | null,"status"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "account_id"?: string | null,"amount_minor"?: number,"category_id"?: string | null,"created_at"?: string,"currency"?: string,"date"?: string,"id"?: string,"note"?: string | null,"received_tx_id"?: string | null,"status"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expected_income_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "expected_income_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expected_income_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expected_income_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "category_usage"
+      referencedColumns: ["category_id"]
+    },{
+      foreignKeyName: "expected_income_received_tx_id_fkey"
+      columns: ["received_tx_id"]
+isOneToOne: true
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"fx_rates": {
                   Row: {
                     "created_at": string,"date": string,"quote": string,"rate_per_usd": number,"source": string,"updated_at": string
@@ -336,6 +380,9 @@ isOneToOne: false
       } },
 "rate_ea_on":
 { Args: { "account_id": string,"on_date": string }; Returns: number
+                           },
+"receive_expected_income":
+{ Args: { "account_id": string,"amount_minor": number,"category_id"?: string,"date": string,"expected_income_id": string,"note"?: string }; Returns: string
                            },
 "reconcile_account":
 { Args: { "account_id": string,"balance_minor": number }; Returns: number

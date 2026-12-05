@@ -208,6 +208,17 @@ card_purchases      (transaction_id pk, installments int,           -- 1..48
 expected_income     (date date, amount_minor bigint, currency, account_id null,
                      category_id null, note, status ('expected'|'received'|'cancelled'),
                      received_tx_id null)
+-- As built (#54): amount_minor > 0 in `currency`; with an account, the
+--   currency is the account's. The category, if any, is an income one. A new
+--   item is `expected`; status = 'received' exactly when received_tx_id is set,
+--   to one of the user's `income` transactions (one item per transaction).
+--   Cancelled items can be restored. Deleting the account or category keeps
+--   the item without it; deleting the income transaction makes the item
+--   expected again.
+-- receive_expected_income(item, account, date, amount, category, note) is
+--   "Mark received": it creates the income transaction (the amount that
+--   arrived, in the account's currency) and links the item, in one
+--   transaction (ADR 0007). Only `expected` items can be received or edited.
 
 budget_months       (month char(7) 'YYYY-MM')  unique (user_id, month)
 budget_assignments  (budget_month_id, category_id, amount_minor bigint)  -- base currency
@@ -425,6 +436,7 @@ Target: amount + category + save = **3 taps** for the common case.
 - **Budget:** to-assign at top, categories with assigned / spent / left, expected income list, card coverage.
   - *As built (#52):* `/budget?month=YYYY-MM`, from the oldest account's month through next month (default: this month). A month switcher; the "Por asignar" card (red with "Asignaste $X más de lo que tienes" when negative) with its parts: "Dinero inicial" in the first month or "Del mes anterior", "Recibido este mes", "Asignado este mes". Below, "Gastos": each expense category with an inline amount field (the category's own amount) that saves on leaving it or Enter; blank = 0. A parent with assigned children also shows "$X con subcategorías". Archived categories appear only while they have money assigned or spending that month.
   - *As built (#53):* under each row with money assigned or spent, a bar and "Gastado $X · Quedan $Y" (red "Gastado $X · Te pasaste $Y" when spent > assigned, including spending with nothing assigned). A parent's bar compares its total with its children against its spending with theirs. Spending in a currency with no rate is left out and named on the "Por asignar" card.
+  - *As built (#54):* "Ingresos esperados" under "Por asignar": every pending item (any date, "Atrasado" when its date has passed), plus those received or cancelled dated in the month, with "Esperado hasta fin de mes" ($\text{Expected}_m$). "+" adds one at `/budget/expected/new` (amount, account or currency, date, income category, note; all but amount and date optional). Tapping a pending item edits it or cancels it (`/budget/expected/[id]/edit`); a cancelled one has "Restaurar"; a received one links to its transaction. "Marcar recibido" opens `/budget/expected/[id]/receive`, pre-filled from the item and dated today; the amount can change. When To assign is negative and expected money covers it, the card is amber ("$X de lo asignado depende de dinero que aún no llega"), with the uncovered part in red, and relying categories show "Cuenta con dinero esperado".
 
 ## 9. Budget: "plan & track"
 
@@ -440,6 +452,10 @@ Per month $m$, all values in base currency:
 - **Conversion:** amounts are summed exactly per day and currency, then converted at that day's rate (the last known one on or before it) and rounded half-up once. A currency with no rate yet is left out and named on screen.
 - $\text{Spent}_{m,c}$ = expenses in category $c$ (and its children) dated in $m$, including engine charges (`fee`, `installment_interest`) in their system category. **Card purchases count at purchase date**, not when the card is paid. Card payments are transfers and never count as spending.
 - **Expected income:** user-entered items for money not yet received. Shown separately; can be "pre-assigned" but the UI marks those categories as *relying on expected money*. Marking an item received links it to the real income transaction.
+  - $\text{Expected}_m$ = items still `expected` dated up to the end of $m$ (overdue ones included), each converted at the latest rate known for $m$: it hasn't arrived, so it has no rate of its own. It's never added to To assign.
+  - **Covered** = $\min(\max(0, -\text{ToAssign}_m), \text{Expected}_m)$: the part of a negative To assign that expected money makes up; the rest is short.
+  - **Relying categories:** the month's assignments from the most recently changed back (`updated_at`, ties by category id) until they add up to Covered. The money assigned last is the money that wasn't there. A category is marked for its own assignment, not its children's. Decided 2026-12-05 (#54).
+  - Received income counts in $\text{Received}$ on the transaction's date, like any income.
 - **Safe to spend today** = $\dfrac{\sum_{c \in \text{flexible}} \max(0, \text{Assigned}_{m,c} - \text{Spent}_{m,c})}{\text{days left in } m \text{ (incl. today)}}$.
 - **Card coverage check** for each card's next due date $D$: $\text{Owed}_D$ vs. $\text{Cash}_{\text{now}} + \text{Expected}_{\le D} - \text{OtherDues}_{\le D}$, where Cash = balances of cash/savings/checking/wallet accounts. States: covered ✅ / covered only with expected money ⚠️ / short ❌ with amount.
 
