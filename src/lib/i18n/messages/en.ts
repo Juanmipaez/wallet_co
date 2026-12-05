@@ -476,6 +476,13 @@ export const en = {
     overspent: "Spent {spent} · {left} over",
     saving: "Saving…",
     empty: "You don't have any spending categories yet.",
+    safeToSpend: {
+      title: "Safe to spend today",
+      daysLeft: "{amount} free for {days} days",
+      lastDay: "{amount} free: today is the month's last day",
+      hint: "From your flexible categories. Fixed expenses don't count.",
+      lowered: "Already takes out {amount} you assigned but don't have.",
+    },
     expected: {
       title: "Expected income",
       add: "Add expected income",

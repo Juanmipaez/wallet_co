@@ -456,7 +456,9 @@ Per month $m$, all values in base currency:
   - **Covered** = $\min(\max(0, -\text{ToAssign}_m), \text{Expected}_m)$: the part of a negative To assign that expected money makes up; the rest is short.
   - **Relying categories:** the month's assignments from the most recently changed back (`updated_at`, ties by category id) until they add up to Covered. The money assigned last is the money that wasn't there. A category is marked for its own assignment, not its children's. Decided 2026-12-05 (#54).
   - Received income counts in $\text{Received}$ on the transaction's date, like any income.
-- **Safe to spend today** = $\dfrac{\sum_{c \in \text{flexible}} \max(0, \text{Assigned}_{m,c} - \text{Spent}_{m,c})}{\text{days left in } m \text{ (incl. today)}}$.
+- **Safe to spend today** = $\dfrac{\max\left(0,\ \sum_{g} \max\left(0, \sum_{c \in g,\ \text{flexible}} (\text{Assigned}_{m,c} - \text{Spent}_{m,c})\right) - \text{Short}_m\right)}{\text{days left in } m \text{ (incl. today)}}$, rounded down to the minor unit. Only for the current month ("today" from the profile timezone).
+  - **Groups:** each $g$ is a parent with its children, like the rows' bars: money assigned to a parent covers its children's spending. Within a group only the flexible members (`is_fixed = false`) count, each by its own setting (a fixed child under a flexible parent is left out, and the reverse). An overspent group adds 0, so it never eats into another group's money. Decided 2026-12-05 (#55).
+  - $\text{Short}_m$ = the part of a negative To assign that expected income doesn't cover (see Covered above). A safe number doesn't include money you neither have nor expect. Decided 2026-12-05 (#55).
 - **Card coverage check** for each card's next due date $D$: $\text{Owed}_D$ vs. $\text{Cash}_{\text{now}} + \text{Expected}_{\le D} - \text{OtherDues}_{\le D}$, where Cash = balances of cash/savings/checking/wallet accounts. States: covered ✅ / covered only with expected money ⚠️ / short ❌ with amount.
 
 ## 10. Security & privacy

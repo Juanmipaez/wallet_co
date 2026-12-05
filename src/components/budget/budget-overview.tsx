@@ -1,6 +1,7 @@
 import { AssignmentRow } from "@/components/budget/assignment-row";
 import { ExpectedIncomeList } from "@/components/budget/expected-income-list";
 import { MonthSwitcher } from "@/components/budget/month-switcher";
+import { SafeToSpendCard } from "@/components/budget/safe-to-spend-card";
 import { ToAssignCard } from "@/components/budget/to-assign-card";
 import { getBudgetView } from "@/lib/db/budget";
 import type { Messages } from "@/lib/i18n";
@@ -25,6 +26,15 @@ export async function BudgetOverview({
         locale={view.locale}
         messages={m}
       />
+      {view.safeToSpend ? (
+        <SafeToSpendCard
+          safe={view.safeToSpend}
+          short={view.expected.short}
+          currency={view.baseCurrency}
+          locale={view.locale}
+          messages={m.safeToSpend}
+        />
+      ) : null}
       <ToAssignCard
         summary={view.summary}
         isFirstMonth={view.isFirstMonth}
