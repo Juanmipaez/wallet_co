@@ -30,6 +30,7 @@ export function AssignmentRow({
   spent,
   left,
   percent,
+  relying,
   currency,
   locale,
   messages: m,
@@ -48,6 +49,8 @@ export function AssignmentRow({
   left: string;
   /** Share of the assigned money spent, 0–100 (for the bar). */
   percent: number;
+  /** Its assignment counts on expected income (#54). */
+  relying: boolean;
   currency: string;
   locale: string;
   messages: Messages["budget"];
@@ -115,6 +118,14 @@ export function AssignmentRow({
       {totalMinor !== saved ? (
         <p className="text-right text-xs text-muted-foreground">
           {format(m.withChildren, { amount: money(totalMinor) })}
+        </p>
+      ) : null}
+      {relying ? (
+        <p
+          data-testid={`relying-${categoryId}`}
+          className="text-right text-xs text-amber-700 dark:text-amber-400"
+        >
+          {m.relying}
         </p>
       ) : null}
       {totalMinor > 0n || spentMinor !== 0n ? (

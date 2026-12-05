@@ -1,6 +1,7 @@
 import { todayInTimeZone } from "@/lib/dates";
 import { buildCategoryTree } from "@/lib/categories/tree";
 import { listCategories, type Category } from "@/lib/db/categories";
+import { listExpectedIncome, type ExpectedIncome } from "@/lib/db/expected-income";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { createClient } from "@/lib/db/server";
 import {
@@ -10,18 +11,22 @@ import {
   BUDGET_CASH_TYPES,
   budgetMonths,
   budgetStart,
+  expectedCover,
   isBudgetCashType,
   isMonth,
   monthEnd,
   monthOf,
   monthStart,
   RECEIVED_KINDS,
+  relyingCategories,
   SPENT_KINDS,
   spentByCategory,
   toBaseAtDates,
   type BudgetMonthSummary,
   type CategoryProgress,
   type DatedAmount,
+  type DatedAssignment,
+  type ExpectedCover,
   type DatedRateRow,
   type Month,
 } from "@/lib/finance/budget";
@@ -53,7 +58,16 @@ export type BudgetCategoryLine = {
    * assignments and spending (SPEC §9).
    */
   progress: CategoryProgress;
+  /** Its own assignment is (partly) money that's only expected (#54, SPEC §9). */
+  relying: boolean;
 };
+
+export type BudgetExpected = {
+  /** The month's list: pending items (any date), and received or cancelled ones dated in it. */
+  items: ExpectedIncome[];
+  /** Pending items dated up to the month's end, in base currency at the latest rate. */
+  total: Minor;
+} & ExpectedCover;
 
 export type BudgetView = {
   month: Month;
@@ -61,6 +75,8 @@ export type BudgetView = {
   firstMonth: Month;
   lastMonth: Month;
   currentMonth: Month;
+  /** Today in the profile timezone (overdue expected income is dated before it). */
+  today: string;
   baseCurrency: string;
   locale: string;
   summary: BudgetMonthSummary;
@@ -68,6 +84,7 @@ export type BudgetView = {
   isFirstMonth: boolean;
   /** Expense categories in tree order: each parent followed by its children. */
   lines: BudgetCategoryLine[];
+  expected: BudgetExpected;
   /** Currencies left out of the totals because there's no rate for them. */
   missingRates: string[];
 };
@@ -87,7 +104,8 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
   const prefs = await getProfilePrefs();
   const supabase = await createClient();
   const base = prefs.baseCurrency;
-  const currentMonth = monthOf(todayInTimeZone(new Date(), prefs.timezone));
+  const today = todayInTimeZone(new Date(), prefs.timezone);
+  const currentMonth = monthOf(today);
 
   const [firstBudget, oldestAccount, categories] = await Promise.all([
     supabase.from("budget_months").select("month").order("month").limit(1).maybeSingle(),
@@ -108,7 +126,7 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
   const from = monthStart(start);
   const through = monthEnd(month);
 
-  const [startBalances, inflows, openings, assignments, outflows] = await Promise.all([
+  const [startBalances, inflows, openings, assignments, outflows, expectedItems] = await Promise.all([
     supabase.rpc("account_balances_on", { p_date: startingDay }),
     readAll((a, b) =>
       supabase
@@ -134,13 +152,19 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
     readAll((a, b) =>
       supabase
         .from("budget_assignments")
-        .select("id, category_id, amount_minor::text, budget_month:budget_months!inner (month)")
+        .select("id, category_id, amount_minor::text, updated_at, budget_month:budget_months!inner (month)")
         .gte("budget_month.month", start)
         .lte("budget_month.month", month)
         .order("id")
         .range(a, b)
         .overrideTypes<
-          { id: string; category_id: string; amount_minor: string; budget_month: { month: string } }[],
+          {
+            id: string;
+            category_id: string;
+            amount_minor: string;
+            updated_at: string;
+            budget_month: { month: string };
+          }[],
           { merge: false }
         >(),
     ),
@@ -167,6 +191,7 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
           { merge: false }
         >(),
     ),
+    listExpectedIncome(monthStart(month), through),
   ]);
   if (startBalances.error) throw startBalances.error;
   if (openings.error) throw openings.error;
@@ -189,11 +214,21 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
     addReceived({ date: row.opening_date, currency: row.currency, amount: toMinor(row.opening_balance_minor) });
   }
 
+  // Expected money (#54): items still expected dated up to the month's end,
+  // overdue ones included. They haven't arrived, so each is converted at the
+  // latest rate known for the month instead of its own date.
+  const pending: DatedAmount[] = expectedItems
+    .filter((item) => item.status === "expected" && item.date <= through)
+    .map((item) => ({ date: through, currency: item.currency, amount: item.amount }));
+
   // Rates for every day involved; only the currencies that need converting.
   const currencies = new Set(
-    [...starting, ...[...receivedByMonth.values()].flat(), ...outflows.map((row) => row.account)].map(
-      (a) => a.currency,
-    ),
+    [
+      ...starting,
+      ...[...receivedByMonth.values()].flat(),
+      ...outflows.map((row) => row.account),
+      ...pending,
+    ].map((a) => a.currency),
   );
   currencies.delete(base);
   const quotes = [...currencies, base].filter((code) => code !== FX_PIVOT);
@@ -211,11 +246,15 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
 
   const assignedByMonth = new Map<Month, Minor>();
   const thisMonth = new Map<string, Minor>();
+  const thisMonthDated: DatedAssignment[] = [];
   for (const row of assignments) {
     const amount = toMinor(row.amount_minor);
     const key = row.budget_month.month;
     assignedByMonth.set(key, minor((assignedByMonth.get(key) ?? 0n) + amount));
-    if (key === month) thisMonth.set(row.category_id, amount);
+    if (key === month) {
+      thisMonth.set(row.category_id, amount);
+      thisMonthDated.push({ categoryId: row.category_id, amount, updatedAt: row.updated_at });
+    }
   }
 
   // Expenses without a category count in "Otros gastos", the spec's fallback.
@@ -238,16 +277,22 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
   const summary = months[months.length - 1];
   if (!summary) throw new Error(`No budget summary for ${month}`);
 
+  const expectedTotal = toBase(pending);
+  const cover = expectedCover(summary.toAssign, expectedTotal);
+  const relying = relyingCategories(thisMonthDated, cover.covered);
+
   return {
     month,
     firstMonth,
     lastMonth,
     currentMonth,
+    today,
     baseCurrency: base,
     locale: prefs.locale,
     summary,
     isFirstMonth: start === month,
-    lines: budgetLines(categories, thisMonth, spending.spent, prefs.locale),
+    lines: budgetLines(categories, thisMonth, spending.spent, relying, prefs.locale),
+    expected: { items: expectedItems, total: expectedTotal, ...cover },
     missingRates: [...missing].sort(),
   };
 }
@@ -295,6 +340,7 @@ function budgetLines(
   categories: readonly Category[],
   assigned: ReadonlyMap<string, Minor>,
   spent: ReadonlyMap<string, Minor>,
+  relying: ReadonlySet<string>,
   locale: string,
 ): BudgetCategoryLine[] {
   const expense = categories.filter((c) => c.kind === "expense" && c.systemKey !== "adjustments_out");
@@ -308,7 +354,12 @@ function budgetLines(
   const line = (category: Category): BudgetCategoryLine => {
     const a = assignedRollup.get(category.id) ?? zero;
     const s = spentRollup.get(category.id) ?? zero;
-    return { category, own: a.own, progress: categoryProgress(a.total, s.total) };
+    return {
+      category,
+      own: a.own,
+      progress: categoryProgress(a.total, s.total),
+      relying: relying.has(category.id),
+    };
   };
   return buildCategoryTree(shown, locale).flatMap((node) => [line(node.category), ...node.children.map(line)]);
 }

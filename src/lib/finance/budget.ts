@@ -236,3 +236,54 @@ export function categoryProgress(assigned: Minor, spent: Minor): CategoryProgres
   }
   return { assigned, spent, left, percent };
 }
+
+export type ExpectedCover = {
+  /** The part of a negative To assign that expected money makes up. */
+  covered: Minor;
+  /** The part nothing makes up: assigned money that isn't there or expected. */
+  short: Minor;
+};
+
+/**
+ * How much of a negative To assign is covered by expected income (#54,
+ * SPEC §9). Expected money never adds to To assign: it only explains a
+ * shortfall. `expected` is the month's pending expected income in base
+ * currency (items dated up to the month's end, overdue ones included).
+ */
+export function expectedCover(toAssign: Minor, expected: Minor): ExpectedCover {
+  const shortfall = toAssign < 0n ? -toAssign : 0n;
+  const available = expected > 0n ? expected : 0n;
+  const covered = shortfall < available ? shortfall : available;
+  return { covered: minor(covered), short: minor(shortfall - covered) };
+}
+
+export type DatedAssignment = {
+  categoryId: string;
+  amount: Minor;
+  /** When the assignment was last changed (timestamptz as text). */
+  updatedAt: string;
+};
+
+/**
+ * The categories marked as relying on expected money (#54, SPEC §9): the
+ * month's assignments from the most recently changed back, until they add
+ * up to `covered`. The money assigned last is the money that wasn't there.
+ * Ties go by category id, so the result doesn't depend on the input order.
+ */
+export function relyingCategories(assignments: readonly DatedAssignment[], covered: Minor): Set<string> {
+  const relying = new Set<string>();
+  let left: bigint = covered;
+  const newestFirst = [...assignments].sort((a, b) => {
+    const at = Date.parse(a.updatedAt);
+    const bt = Date.parse(b.updatedAt);
+    if (at !== bt) return bt - at;
+    return a.categoryId < b.categoryId ? -1 : a.categoryId > b.categoryId ? 1 : 0;
+  });
+  for (const { categoryId, amount } of newestFirst) {
+    if (left <= 0n) break;
+    if (amount <= 0n) continue;
+    relying.add(categoryId);
+    left -= amount;
+  }
+  return relying;
+}

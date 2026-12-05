@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   addMonths,
   categoryProgress,
+  expectedCover,
   parentRollup,
+  relyingCategories,
   spentByCategory,
   budgetMonths,
   budgetStart,
@@ -350,5 +352,58 @@ describe("parentRollup with spending", () => {
       ]),
     );
     expect(rollup.get("food")?.total).toBe(20_551_000n);
+  });
+});
+
+describe("expectedCover (#54)", () => {
+  it("covers nothing when To assign isn't negative", () => {
+    expect(expectedCover(m(50_000_00n), m(1_000_000_00n))).toEqual({ covered: 0n, short: 0n });
+    expect(expectedCover(m(0n), m(1_000_000_00n))).toEqual({ covered: 0n, short: 0n });
+  });
+
+  it("covers the whole shortfall when enough money is expected", () => {
+    // Assigned $300.000 more than there is, $1.000.000 expected.
+    expect(expectedCover(m(-300_000_00n), m(1_000_000_00n))).toEqual({ covered: 300_000_00n, short: 0n });
+  });
+
+  it("covers part of it and leaves the rest short", () => {
+    expect(expectedCover(m(-300_000_00n), m(200_000_00n))).toEqual({ covered: 200_000_00n, short: 100_000_00n });
+  });
+
+  it("is all short with nothing expected", () => {
+    expect(expectedCover(m(-300_000_00n), m(0n))).toEqual({ covered: 0n, short: 300_000_00n });
+  });
+});
+
+describe("relyingCategories (#54)", () => {
+  const assignments = [
+    { categoryId: "rent", amount: m(1_200_000_00n), updatedAt: "2026-12-01T10:00:00Z" },
+    { categoryId: "food", amount: m(600_000_00n), updatedAt: "2026-12-03T10:00:00Z" },
+    { categoryId: "fun", amount: m(150_000_00n), updatedAt: "2026-12-04T10:00:00Z" },
+  ];
+
+  it("marks nothing when nothing is covered by expected money", () => {
+    expect(relyingCategories(assignments, m(0n))).toEqual(new Set());
+  });
+
+  it("marks the most recently assigned category first", () => {
+    expect(relyingCategories(assignments, m(100_000_00n))).toEqual(new Set(["fun"]));
+    expect(relyingCategories(assignments, m(150_000_00n))).toEqual(new Set(["fun"]));
+  });
+
+  it("goes back in time until the covered money is used up", () => {
+    // $150.000 from "fun", the other $50.000 from "food".
+    expect(relyingCategories(assignments, m(200_000_00n))).toEqual(new Set(["fun", "food"]));
+    expect(relyingCategories(assignments, m(5_000_000_00n))).toEqual(new Set(["fun", "food", "rent"]));
+  });
+
+  it("doesn't depend on the order it's given and breaks ties by category id", () => {
+    const tied = [
+      { categoryId: "b", amount: m(10n), updatedAt: "2026-12-04T10:00:00Z" },
+      { categoryId: "a", amount: m(10n), updatedAt: "2026-12-04T10:00:00Z" },
+    ];
+    expect(relyingCategories(tied, m(10n))).toEqual(new Set(["a"]));
+    expect(relyingCategories([...tied].reverse(), m(10n))).toEqual(new Set(["a"]));
+    expect(relyingCategories([...assignments].reverse(), m(100_000_00n))).toEqual(new Set(["fun"]));
   });
 });
