@@ -475,6 +475,15 @@ export const esCO = {
     overspent: "Gastado {spent} · Te pasaste {left}",
     saving: "Guardando…",
     empty: "Aún no tienes categorías de gastos.",
+    cards: {
+      title: "Pagos de tarjetas",
+      due: "Vence {date}",
+      statement: "corte {date}",
+      projected: "corte {date}, si no compras más",
+      covered: "Cubierto",
+      coveredWithExpected: "Cubierto con dinero esperado",
+      short: "Faltan {amount}",
+    },
     safeToSpend: {
       title: "Disponible para gastar hoy",
       daysLeft: "{amount} libres para {days} días",

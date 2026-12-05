@@ -1,9 +1,11 @@
 import { AssignmentRow } from "@/components/budget/assignment-row";
+import { CardCoverageList } from "@/components/budget/card-coverage-list";
 import { ExpectedIncomeList } from "@/components/budget/expected-income-list";
 import { MonthSwitcher } from "@/components/budget/month-switcher";
 import { SafeToSpendCard } from "@/components/budget/safe-to-spend-card";
 import { ToAssignCard } from "@/components/budget/to-assign-card";
 import { getBudgetView } from "@/lib/db/budget";
+import { getCardCoverage } from "@/lib/db/card-coverage";
 import type { Messages } from "@/lib/i18n";
 
 /** The Budget screen for one month (#52). Reads the session and searchParams: render inside <Suspense>. */
@@ -16,6 +18,8 @@ export async function BudgetOverview({
 }) {
   const { month } = await searchParams;
   const view = await getBudgetView(typeof month === "string" ? month : undefined);
+  // Card payments are about now: only on the current month (#56).
+  const coverage = view.month === view.currentMonth ? await getCardCoverage() : null;
 
   return (
     <div className="flex flex-col gap-6 py-6">
@@ -45,6 +49,7 @@ export async function BudgetOverview({
         short={view.expected.short}
         messages={m}
       />
+      {coverage ? <CardCoverageList coverage={coverage} messages={m} /> : null}
       <ExpectedIncomeList
         expected={view.expected}
         month={view.month}

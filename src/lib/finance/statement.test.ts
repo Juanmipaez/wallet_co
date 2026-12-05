@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { D } from "./decimal";
 import { parseCardSettings, type CardSettings } from "./engine-settings";
+import { BBVA_RATE, BBVA_STATEMENT, cop, INSURANCE } from "./fixtures/bbva";
 import { minor, type Minor } from "./money";
 import {
   cardInterestKey,
@@ -17,34 +18,11 @@ import {
   type CardPurchase,
 } from "./statement";
 
-/** COP pesos → minor units (centavos). */
-const cop = (pesos: number): Minor => minor(BigInt(pesos) * 100n);
-
 function settings(overrides: Record<string, unknown> = {}): CardSettings {
   const parsed = parseCardSettings({ statement_day: 30, due_day: 15, ...overrides });
   if (!parsed) throw new Error("bad test settings");
   return parsed;
 }
-
-const BBVA_RATE = new D("0.2921");
-
-/**
- * SPEC §6.3 fixture: the real BBVA Visa statement with corte 30-09-2026 at
- * 29,21 % E.A. Seventeen purchases at 12 installments, plus a 4.800 insurance
- * charge at 1 installment, 0 % (its day isn't on the statement: made up).
- */
-const BBVA_PURCHASES: CardPurchase[] = [
-  [4, 110000], [5, 13750], [5, 7450], [9, 24640], [9, 40850], [12, 12100], [12, 3915],
-  [13, 79500], [13, 85000], [13, 6698], [19, 4904], [20, 7917], [21, 54915], [22, 53604],
-  [24, 32000], [27, 7980], [27, 4990],
-].map(([day, pesos]) => ({
-  date: `2026-09-${String(day).padStart(2, "0")}`,
-  amount: cop(pesos!),
-  installments: 12,
-  rateEa: BBVA_RATE,
-}));
-const INSURANCE: CardPurchase = { date: "2026-09-15", amount: cop(4800), installments: 1, rateEa: new D(0) };
-const BBVA_STATEMENT = [...BBVA_PURCHASES, INSURANCE];
 
 /** Prints expected vs. actual (CLAUDE.md: show the numbers). */
 function report(label: string, expected: string, actual: string) {

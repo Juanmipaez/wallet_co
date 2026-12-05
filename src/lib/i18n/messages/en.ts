@@ -476,6 +476,15 @@ export const en = {
     overspent: "Spent {spent} · {left} over",
     saving: "Saving…",
     empty: "You don't have any spending categories yet.",
+    cards: {
+      title: "Card payments",
+      due: "Due {date}",
+      statement: "statement {date}",
+      projected: "statement {date}, if you don't buy more",
+      covered: "Covered",
+      coveredWithExpected: "Covered with expected money",
+      short: "{amount} short",
+    },
     safeToSpend: {
       title: "Safe to spend today",
       daysLeft: "{amount} free for {days} days",

@@ -460,6 +460,11 @@ Per month $m$, all values in base currency:
   - **Groups:** each $g$ is a parent with its children, like the rows' bars: money assigned to a parent covers its children's spending. Within a group only the flexible members (`is_fixed = false`) count, each by its own setting (a fixed child under a flexible parent is left out, and the reverse). An overspent group adds 0, so it never eats into another group's money. Decided 2026-12-05 (#55).
   - $\text{Short}_m$ = the part of a negative To assign that expected income doesn't cover (see Covered above). A safe number doesn't include money you neither have nor expect. Decided 2026-12-05 (#55).
 - **Card coverage check** for each card's next due date $D$: $\text{Owed}_D$ vs. $\text{Cash}_{\text{now}} + \text{Expected}_{\le D} - \text{OtherDues}_{\le D}$, where Cash = balances of cash/savings/checking/wallet accounts. States: covered ✅ / covered only with expected money ⚠️ / short ❌ with amount.
+  - **Paid** = transfers into the card dated after the last statement date, up to today.
+  - $\text{Owed}_D$: while the last statement isn't fully paid and its due date hasn't passed, $D$ = its due date and Owed = its pago total − Paid. Otherwise $D$ = the current cycle's due date and Owed = the cycle's projected pago total (§6.3, "if you don't buy more") less what was paid beyond the last statement, never below 0. Earlier statements count as paid as billed, like the engine. Decided 2026-12-05 (#56).
+  - **Debt the card had when it was added** (a negative opening balance) counts as a 1-installment charge on its opening date, without interest, so the statement that closes that cycle bills it. Decided 2026-12-05 (#56).
+  - $\text{Expected}_{\le D}$ = items still `expected` dated up to $D$, overdue ones included. $\text{OtherDues}_{\le D}$ = the other cards' Owed whose due date is on or before $D$ (cards due the same day count each other). Everything is compared in base currency at today's rate (the last known one); a card's amount is shown in its own currency.
+  - Shown on the Budget screen for the current month, by due date; cards that owe nothing are left out. `src/lib/finance/card-coverage.ts`.
 
 ## 10. Security & privacy
 
