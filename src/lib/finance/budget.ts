@@ -1,0 +1,171 @@
+/**
+ * "Plan & track" budget math (SPEC §9), all in the user's base currency.
+ * Pure: the caller loads the ledger, rates and assignments and passes "today"
+ * in through the months it asks for.
+ */
+import type { AccountType } from "./accounts";
+import { addDays } from "./dates";
+import { D } from "./decimal";
+import { convertMinor, type FxRates } from "./fx";
+import { minor, sumMinor, type Minor } from "./money";
+
+/** A budget month, `YYYY-MM`. */
+export type Month = string;
+
+/** Accounts whose money can be assigned: "Cash" in SPEC §9. */
+export const BUDGET_CASH_TYPES = ["cash", "savings", "checking", "wallet"] as const satisfies readonly AccountType[];
+
+export function isBudgetCashType(type: AccountType): boolean {
+  return (BUDGET_CASH_TYPES as readonly AccountType[]).includes(type);
+}
+
+/** Transaction kinds that count as received money: income and savings interest (SPEC §9). */
+export const RECEIVED_KINDS = ["income", "interest"] as const;
+
+export function isMonth(value: string): value is Month {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+export function monthOf(isoDate: string): Month {
+  return isoDate.slice(0, 7);
+}
+
+/** `month` moved by `months` (negative goes back). */
+export function addMonths(month: Month, months: number): Month {
+  const [year = 0, mon = 1] = month.split("-").map(Number);
+  const index = year * 12 + (mon - 1) + months;
+  const y = Math.floor(index / 12);
+  const mm = index - y * 12 + 1;
+  return `${String(y).padStart(4, "0")}-${String(mm).padStart(2, "0")}`;
+}
+
+export function monthStart(month: Month): string {
+  return `${month}-01`;
+}
+
+export function monthEnd(month: Month): string {
+  return addDays(monthStart(addMonths(month, 1)), -1);
+}
+
+/**
+ * The month the budget starts: the earliest month with a budget, or the
+ * viewed month if that's earlier (or there's no budget yet). Its carryover is
+ * the starting money.
+ */
+export function budgetStart(firstBudgetMonth: Month | null, viewed: Month): Month {
+  return firstBudgetMonth !== null && firstBudgetMonth < viewed ? firstBudgetMonth : viewed;
+}
+
+/** One stored rate, as text (exact): units of `quote` per 1 USD from `date` on. */
+export type DatedRateRow = { quote: string; ratePerUsd: string; date: string };
+
+/** Each currency's last rate on or before `date` (a missing day uses the last known rate, SPEC §7). */
+export function ratesOnDate(rows: readonly DatedRateRow[], date: string): FxRates {
+  const latest = new Map<string, DatedRateRow>();
+  for (const row of rows) {
+    if (row.date > date) continue;
+    const current = latest.get(row.quote);
+    if (!current || row.date > current.date) latest.set(row.quote, row);
+  }
+  return new Map(
+    [...latest].map(([quote, row]) => [quote, { ratePerUsd: new D(row.ratePerUsd), date: row.date }]),
+  );
+}
+
+export type DatedAmount = { date: string; currency: string; amount: Minor };
+
+/**
+ * The sum of `amounts` in `base`, each converted at its date's rate (SPEC §7:
+ * the budget uses the transaction date's rate). Amounts are summed exactly per
+ * day and currency first, so each group is converted and rounded once.
+ * Currencies with no rate on a day are left out and listed in `missing`.
+ */
+export function toBaseAtDates(
+  amounts: readonly DatedAmount[],
+  base: string,
+  rates: readonly DatedRateRow[],
+): { total: Minor; missing: string[] } {
+  const groups = new Map<string, DatedAmount>();
+  for (const { date, currency, amount } of amounts) {
+    const key = `${date}|${currency}`;
+    const group = groups.get(key);
+    groups.set(key, { date, currency, amount: minor((group?.amount ?? 0n) + amount) });
+  }
+
+  const parts: Minor[] = [];
+  const missing = new Set<string>();
+  for (const { date, currency, amount } of groups.values()) {
+    if (currency === base) {
+      parts.push(amount);
+      continue;
+    }
+    const converted = convertMinor(amount, currency, base, ratesOnDate(rates, date));
+    if (converted) parts.push(converted.amount);
+    else missing.add(currency);
+  }
+  return { total: sumMinor(parts), missing: [...missing].sort() };
+}
+
+export type BudgetInput = {
+  /** First budget month (see budgetStart). */
+  start: Month;
+  /** Last month to compute, usually the viewed one. */
+  through: Month;
+  /** Cash accounts' balances at the end of the month before `start`, in base currency. */
+  startingMoney: Minor;
+  /** Per month: received money plus opening balances of cash accounts opened that month. */
+  received: ReadonlyMap<Month, Minor>;
+  /** Per month: everything assigned (each assignment once, parents and children alike). */
+  assigned: ReadonlyMap<Month, Minor>;
+};
+
+export type BudgetMonthSummary = {
+  month: Month;
+  /** To assign of the month before; the starting money in the first month. */
+  carryover: Minor;
+  received: Minor;
+  assigned: Minor;
+  /** received + carryover − assigned. Negative = more assigned than there is. */
+  toAssign: Minor;
+};
+
+/**
+ * Each month from `start` through `through` (SPEC §9):
+ * ToAssign_m = Received_m + Carryover_m − Assigned_m, Carryover_m = ToAssign_{m−1}.
+ * Category leftovers don't roll over in v1, only unassigned money.
+ */
+export function budgetMonths(input: BudgetInput): BudgetMonthSummary[] {
+  const summaries: BudgetMonthSummary[] = [];
+  let carryover = input.startingMoney;
+  for (let month = input.start; month <= input.through; month = addMonths(month, 1)) {
+    const received = input.received.get(month) ?? minor(0n);
+    const assigned = input.assigned.get(month) ?? minor(0n);
+    const toAssign = minor(carryover + received - assigned);
+    summaries.push({ month, carryover, received, assigned, toAssign });
+    carryover = toAssign;
+  }
+  return summaries;
+}
+
+/**
+ * Assigned money per category: its own amount, and its total with its
+ * children's (a parent's row shows the total, SPEC §9). Categories without an
+ * assignment get 0.
+ */
+export function assignedRollup(
+  categories: readonly { id: string; parentId: string | null }[],
+  assignments: ReadonlyMap<string, Minor>,
+): Map<string, { own: Minor; total: Minor }> {
+  const rollup = new Map<string, { own: Minor; total: Minor }>();
+  for (const { id } of categories) {
+    const own = assignments.get(id) ?? minor(0n);
+    rollup.set(id, { own, total: own });
+  }
+  for (const { id, parentId } of categories) {
+    if (parentId === null) continue;
+    const parent = rollup.get(parentId);
+    const child = rollup.get(id);
+    if (parent && child) parent.total = minor(parent.total + child.own);
+  }
+  return rollup;
+}

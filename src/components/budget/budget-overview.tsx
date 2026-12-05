@@ -1,0 +1,65 @@
+import { AssignmentRow } from "@/components/budget/assignment-row";
+import { MonthSwitcher } from "@/components/budget/month-switcher";
+import { ToAssignCard } from "@/components/budget/to-assign-card";
+import { getBudgetView } from "@/lib/db/budget";
+import type { Messages } from "@/lib/i18n";
+
+/** The Budget screen for one month (#52). Reads the session and searchParams: render inside <Suspense>. */
+export async function BudgetOverview({
+  searchParams,
+  messages: m,
+}: {
+  searchParams: Promise<{ month?: string | string[] }>;
+  messages: Messages["budget"];
+}) {
+  const { month } = await searchParams;
+  const view = await getBudgetView(typeof month === "string" ? month : undefined);
+
+  return (
+    <div className="flex flex-col gap-6 py-6">
+      <MonthSwitcher
+        month={view.month}
+        first={view.firstMonth}
+        last={view.lastMonth}
+        locale={view.locale}
+        messages={m}
+      />
+      <ToAssignCard
+        summary={view.summary}
+        isFirstMonth={view.isFirstMonth}
+        currency={view.baseCurrency}
+        locale={view.locale}
+        missingRates={view.missingRates}
+        messages={m}
+      />
+      <section className="flex flex-col gap-2" aria-labelledby="budget-categories">
+        <h3 id="budget-categories" className="text-sm font-medium text-muted-foreground">
+          {m.categories}
+        </h3>
+        {view.lines.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">{m.empty}</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border">
+            {view.lines.map(({ category, own, total }) => (
+              <AssignmentRow
+                key={`${view.month}-${category.id}-${own}`}
+                month={view.month}
+                categoryId={category.id}
+                name={category.name}
+                icon={category.icon}
+                color={category.color}
+                isChild={category.parentId !== null}
+                archived={category.archived}
+                own={own.toString()}
+                total={total.toString()}
+                currency={view.baseCurrency}
+                locale={view.locale}
+                messages={m}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
