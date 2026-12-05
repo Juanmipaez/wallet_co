@@ -5,7 +5,8 @@ import { getProfilePrefs } from "@/lib/db/profile";
 import { createClient } from "@/lib/db/server";
 import {
   addMonths,
-  assignedRollup,
+  categoryProgress,
+  parentRollup,
   BUDGET_CASH_TYPES,
   budgetMonths,
   budgetStart,
@@ -15,8 +16,11 @@ import {
   monthOf,
   monthStart,
   RECEIVED_KINDS,
+  SPENT_KINDS,
+  spentByCategory,
   toBaseAtDates,
   type BudgetMonthSummary,
+  type CategoryProgress,
   type DatedAmount,
   type DatedRateRow,
   type Month,
@@ -42,10 +46,13 @@ async function readAll<T>(
 
 export type BudgetCategoryLine = {
   category: Category;
-  /** This category's own assignment. */
+  /** This category's own assignment (what its field edits). */
   own: Minor;
-  /** Own + its children's (what a parent row shows). */
-  total: Minor;
+  /**
+   * Assigned vs. spent this month. A parent's includes its children's
+   * assignments and spending (SPEC §9).
+   */
+  progress: CategoryProgress;
 };
 
 export type BudgetView = {
@@ -101,7 +108,7 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
   const from = monthStart(start);
   const through = monthEnd(month);
 
-  const [startBalances, inflows, openings, assignments] = await Promise.all([
+  const [startBalances, inflows, openings, assignments, outflows] = await Promise.all([
     supabase.rpc("account_balances_on", { p_date: startingDay }),
     readAll((a, b) =>
       supabase
@@ -137,6 +144,29 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
           { merge: false }
         >(),
     ),
+    // Spending of the viewed month (#53): expenses and engine charges.
+    readAll((a, b) =>
+      supabase
+        .from("transactions")
+        .select("id, date, kind, category_id, amount_minor::text, account:accounts (currency)")
+        .in("kind", [...SPENT_KINDS])
+        .gte("date", monthStart(month))
+        .lte("date", through)
+        .order("date")
+        .order("id")
+        .range(a, b)
+        .overrideTypes<
+          {
+            id: string;
+            date: string;
+            kind: string;
+            category_id: string | null;
+            amount_minor: string;
+            account: { currency: string };
+          }[],
+          { merge: false }
+        >(),
+    ),
   ]);
   if (startBalances.error) throw startBalances.error;
   if (openings.error) throw openings.error;
@@ -160,7 +190,11 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
   }
 
   // Rates for every day involved; only the currencies that need converting.
-  const currencies = new Set([...starting, ...[...receivedByMonth.values()].flat()].map((a) => a.currency));
+  const currencies = new Set(
+    [...starting, ...[...receivedByMonth.values()].flat(), ...outflows.map((row) => row.account)].map(
+      (a) => a.currency,
+    ),
+  );
   currencies.delete(base);
   const quotes = [...currencies, base].filter((code) => code !== FX_PIVOT);
   const rates = await readRates(supabase, quotes, startingDay, through, currencies.size > 0);
@@ -184,6 +218,22 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
     if (key === month) thisMonth.set(row.category_id, amount);
   }
 
+  // Expenses without a category count in "Otros gastos", the spec's fallback.
+  const fallback = categories.find((c) => c.systemKey === "other_expense")?.id ?? "";
+  const spending = spentByCategory(
+    outflows.map((row) => ({
+      categoryId: row.category_id,
+      kind: row.kind,
+      date: row.date,
+      currency: row.account.currency,
+      amount: toMinor(row.amount_minor),
+    })),
+    fallback,
+    base,
+    rates,
+  );
+  spending.missing.forEach((code) => missing.add(code));
+
   const months = budgetMonths({ start, through: month, startingMoney, received, assigned: assignedByMonth });
   const summary = months[months.length - 1];
   if (!summary) throw new Error(`No budget summary for ${month}`);
@@ -197,7 +247,7 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
     locale: prefs.locale,
     summary,
     isFirstMonth: start === month,
-    lines: budgetLines(categories, thisMonth, prefs.locale),
+    lines: budgetLines(categories, thisMonth, spending.spent, prefs.locale),
     missingRates: [...missing].sort(),
   };
 }
@@ -238,20 +288,27 @@ async function readRates(
 /**
  * Expense categories for the budget, in the categories screen's order (each
  * parent followed by its children): active ones, plus archived ones that
- * still have money this month so it stays visible. "Ajustes" is left out:
- * reconcile differences aren't something to plan for.
+ * still have money assigned or spending this month, so it stays visible.
+ * "Ajustes" is left out: reconcile differences aren't something to plan for.
  */
 function budgetLines(
   categories: readonly Category[],
   assigned: ReadonlyMap<string, Minor>,
+  spent: ReadonlyMap<string, Minor>,
   locale: string,
 ): BudgetCategoryLine[] {
   const expense = categories.filter((c) => c.kind === "expense" && c.systemKey !== "adjustments_out");
-  const rollup = assignedRollup(expense, assigned);
-  const shown = expense.filter((c) => !c.archived || (rollup.get(c.id)?.total ?? 0n) > 0n);
-  const line = (category: Category): BudgetCategoryLine => ({
-    category,
-    ...(rollup.get(category.id) ?? { own: minor(0n), total: minor(0n) }),
-  });
+  const assignedRollup = parentRollup(expense, assigned);
+  const spentRollup = parentRollup(expense, spent);
+  const zero = { own: minor(0n), total: minor(0n) };
+  const hasMoney = (c: Category) =>
+    (assignedRollup.get(c.id)?.total ?? 0n) > 0n || (spentRollup.get(c.id)?.total ?? 0n) !== 0n;
+  const shown = expense.filter((c) => !c.archived || hasMoney(c));
+
+  const line = (category: Category): BudgetCategoryLine => {
+    const a = assignedRollup.get(category.id) ?? zero;
+    const s = spentRollup.get(category.id) ?? zero;
+    return { category, own: a.own, progress: categoryProgress(a.total, s.total) };
+  };
   return buildCategoryTree(shown, locale).flatMap((node) => [line(node.category), ...node.children.map(line)]);
 }

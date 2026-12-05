@@ -148,17 +148,17 @@ export function budgetMonths(input: BudgetInput): BudgetMonthSummary[] {
 }
 
 /**
- * Assigned money per category: its own amount, and its total with its
- * children's (a parent's row shows the total, SPEC §9). Categories without an
- * assignment get 0.
+ * A per-category amount (assigned or spent) with each parent's total: its own
+ * amount plus its children's (a parent's row shows the total, SPEC §9).
+ * Categories without an amount get 0.
  */
-export function assignedRollup(
+export function parentRollup(
   categories: readonly { id: string; parentId: string | null }[],
-  assignments: ReadonlyMap<string, Minor>,
+  amounts: ReadonlyMap<string, Minor>,
 ): Map<string, { own: Minor; total: Minor }> {
   const rollup = new Map<string, { own: Minor; total: Minor }>();
   for (const { id } of categories) {
-    const own = assignments.get(id) ?? minor(0n);
+    const own = amounts.get(id) ?? minor(0n);
     rollup.set(id, { own, total: own });
   }
   for (const { id, parentId } of categories) {
@@ -168,4 +168,71 @@ export function assignedRollup(
     if (parent && child) parent.total = minor(parent.total + child.own);
   }
   return rollup;
+}
+
+/** Transaction kinds that count as spending: expenses and engine charges (GMF, card interest). */
+export const SPENT_KINDS = ["expense", "fee", "installment_interest"] as const;
+
+function isSpentKind(kind: string): boolean {
+  return (SPENT_KINDS as readonly string[]).includes(kind);
+}
+
+export type SpendingRow = {
+  categoryId: string | null;
+  kind: string;
+  date: string;
+  currency: string;
+  /** As stored: negative for money out. */
+  amount: Minor;
+};
+
+/**
+ * Each category's own spending in `base`, positive (SPEC §9 Spent). Only
+ * SPENT_KINDS count: transfers (card payments too), adjustments and income
+ * never do. A card purchase counts on its own date. Rows without a category go
+ * to `fallbackCategoryId` ("Otros gastos"). Converted at each date's rate like
+ * toBaseAtDates; currencies with no rate are left out and listed in `missing`.
+ */
+export function spentByCategory(
+  rows: readonly SpendingRow[],
+  fallbackCategoryId: string,
+  base: string,
+  rates: readonly DatedRateRow[],
+): { spent: Map<string, Minor>; missing: string[] } {
+  const byCategory = new Map<string, DatedAmount[]>();
+  for (const row of rows) {
+    if (!isSpentKind(row.kind)) continue;
+    const id = row.categoryId ?? fallbackCategoryId;
+    const list = byCategory.get(id) ?? [];
+    list.push({ date: row.date, currency: row.currency, amount: minor(-row.amount) });
+    byCategory.set(id, list);
+  }
+
+  const spent = new Map<string, Minor>();
+  const missing = new Set<string>();
+  for (const [id, amounts] of byCategory) {
+    const result = toBaseAtDates(amounts, base, rates);
+    spent.set(id, result.total);
+    result.missing.forEach((code) => missing.add(code));
+  }
+  return { spent, missing: [...missing].sort() };
+}
+
+export type CategoryProgress = {
+  assigned: Minor;
+  spent: Minor;
+  /** assigned − spent; negative = overspent. */
+  left: Minor;
+  /** Share of the assigned money spent, 0–100, rounded down (for the bar only). */
+  percent: number;
+};
+
+/** Assigned vs. spent for one category row. Spending with nothing assigned is a full bar. */
+export function categoryProgress(assigned: Minor, spent: Minor): CategoryProgress {
+  const left = minor(assigned - spent);
+  let percent = 0;
+  if (spent > 0n) {
+    percent = assigned <= 0n || spent >= assigned ? 100 : Number((spent * 100n) / assigned);
+  }
+  return { assigned, spent, left, percent };
 }
