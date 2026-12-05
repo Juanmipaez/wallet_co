@@ -45,6 +45,52 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"budget_assignments": {
+                  Row: {
+                    "amount_minor": number,"budget_month_id": string,"category_id": string,"created_at": string,"id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"budget_month_id": string,"category_id": string,"created_at"?: string,"id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "amount_minor"?: number,"budget_month_id"?: string,"category_id"?: string,"created_at"?: string,"id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "budget_assignments_budget_month_id_fkey"
+      columns: ["budget_month_id"]
+isOneToOne: false
+      referencedRelation: "budget_months"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "budget_assignments_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "budget_assignments_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "category_usage"
+      referencedColumns: ["category_id"]
+    }
+                  ]
+                },"budget_months": {
+                  Row: {
+                    "created_at": string,"id": string,"month": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"month": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"month"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"card_purchases": {
                   Row: {
                     "created_at": string,"installments": number,"is_international": boolean,"rate_ea_at_purchase": number | null,"transaction_id": string,"updated_at": string,"user_id": string
@@ -259,7 +305,12 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "account_daily_flows":
+            "account_balances_on":
+{ Args: { "p_date": string }; Returns: {
+              "account_id": string,"balance_minor": string,"currency": string,"type": Database["public"]['Enums']["account_type"]
+            }[]
+                           },
+"account_daily_flows":
 { Args: { "p_account_id": string }; Returns: {
               "date": string,"flow_minor": string,"interest_minor": string
             }[]
@@ -291,6 +342,9 @@ isOneToOne: false
                            },
 "seed_default_categories":
 { Args: { "p_user_id": string }; Returns: undefined
+                           },
+"set_budget_assignment":
+{ Args: { "amount_minor": number,"category_id": string,"month": string }; Returns: undefined
                            },
 "set_transaction_labels":
 { Args: { "names": (string)[],"transaction_id": string }; Returns: boolean

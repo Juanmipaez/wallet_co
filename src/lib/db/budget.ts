@@ -1,0 +1,257 @@
+import { todayInTimeZone } from "@/lib/dates";
+import { buildCategoryTree } from "@/lib/categories/tree";
+import { listCategories, type Category } from "@/lib/db/categories";
+import { getProfilePrefs } from "@/lib/db/profile";
+import { createClient } from "@/lib/db/server";
+import {
+  addMonths,
+  assignedRollup,
+  BUDGET_CASH_TYPES,
+  budgetMonths,
+  budgetStart,
+  isBudgetCashType,
+  isMonth,
+  monthEnd,
+  monthOf,
+  monthStart,
+  RECEIVED_KINDS,
+  toBaseAtDates,
+  type BudgetMonthSummary,
+  type DatedAmount,
+  type DatedRateRow,
+  type Month,
+} from "@/lib/finance/budget";
+import { FX_PIVOT } from "@/lib/finance/fx";
+import { minor, toMinor, type Minor } from "@/lib/finance/money";
+
+/** The API returns at most this many rows per request (max_rows in supabase/config.toml). */
+const PAGE_SIZE = 1000;
+
+/** Reads every page of a query that has a stable order. */
+async function readAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) return rows;
+  }
+}
+
+export type BudgetCategoryLine = {
+  category: Category;
+  /** This category's own assignment. */
+  own: Minor;
+  /** Own + its children's (what a parent row shows). */
+  total: Minor;
+};
+
+export type BudgetView = {
+  month: Month;
+  /** Months the switcher offers: from the oldest account's month through next month. */
+  firstMonth: Month;
+  lastMonth: Month;
+  currentMonth: Month;
+  baseCurrency: string;
+  locale: string;
+  summary: BudgetMonthSummary;
+  /** True when this is the budget's first month: its carryover is the starting money. */
+  isFirstMonth: boolean;
+  /** Expense categories in tree order: each parent followed by its children. */
+  lines: BudgetCategoryLine[];
+  /** Currencies left out of the totals because there's no rate for them. */
+  missingRates: string[];
+};
+
+/** The month to show: `requested` if valid and in range, else the current month. */
+function pickMonth(requested: string | undefined, first: Month, last: Month, current: Month): Month {
+  if (requested && isMonth(requested) && requested >= first && requested <= last) return requested;
+  return current;
+}
+
+/**
+ * Everything the Budget screen needs for one month (#52, SPEC §9). Reads the
+ * session (RLS: only the user's rows). Amounts and rates are read as text so
+ * they never pass through a float.
+ */
+export async function getBudgetView(requestedMonth: string | undefined): Promise<BudgetView> {
+  const prefs = await getProfilePrefs();
+  const supabase = await createClient();
+  const base = prefs.baseCurrency;
+  const currentMonth = monthOf(todayInTimeZone(new Date(), prefs.timezone));
+
+  const [firstBudget, oldestAccount, categories] = await Promise.all([
+    supabase.from("budget_months").select("month").order("month").limit(1).maybeSingle(),
+    supabase.from("accounts").select("opening_date").order("opening_date").limit(1).maybeSingle(),
+    listCategories(),
+  ]);
+  if (firstBudget.error) throw firstBudget.error;
+  if (oldestAccount.error) throw oldestAccount.error;
+
+  const firstBudgetMonth = firstBudget.data?.month ?? null;
+  const oldestMonth = oldestAccount.data ? monthOf(oldestAccount.data.opening_date) : currentMonth;
+  const firstMonth = [oldestMonth, firstBudgetMonth ?? currentMonth, currentMonth].sort()[0] ?? currentMonth;
+  const lastMonth = addMonths(currentMonth, 1);
+  const month = pickMonth(requestedMonth, firstMonth, lastMonth, currentMonth);
+
+  const start = budgetStart(firstBudgetMonth, month);
+  const startingDay = monthEnd(addMonths(start, -1));
+  const from = monthStart(start);
+  const through = monthEnd(month);
+
+  const [startBalances, inflows, openings, assignments] = await Promise.all([
+    supabase.rpc("account_balances_on", { p_date: startingDay }),
+    readAll((a, b) =>
+      supabase
+        .from("transactions")
+        .select("id, date, amount_minor::text, account:accounts (currency)")
+        .in("kind", [...RECEIVED_KINDS])
+        .gte("date", from)
+        .lte("date", through)
+        .order("date")
+        .order("id")
+        .range(a, b)
+        .overrideTypes<{ id: string; date: string; amount_minor: string; account: { currency: string } }[], {
+          merge: false;
+        }>(),
+    ),
+    supabase
+      .from("accounts")
+      .select("opening_date, currency, opening_balance_minor::text")
+      .in("type", [...BUDGET_CASH_TYPES])
+      .gte("opening_date", from)
+      .lte("opening_date", through)
+      .overrideTypes<{ opening_date: string; currency: string; opening_balance_minor: string }[], { merge: false }>(),
+    readAll((a, b) =>
+      supabase
+        .from("budget_assignments")
+        .select("id, category_id, amount_minor::text, budget_month:budget_months!inner (month)")
+        .gte("budget_month.month", start)
+        .lte("budget_month.month", month)
+        .order("id")
+        .range(a, b)
+        .overrideTypes<
+          { id: string; category_id: string; amount_minor: string; budget_month: { month: string } }[],
+          { merge: false }
+        >(),
+    ),
+  ]);
+  if (startBalances.error) throw startBalances.error;
+  if (openings.error) throw openings.error;
+
+  // Starting money: cash accounts' balances at the end of the month before the start.
+  const starting: DatedAmount[] = startBalances.data
+    .filter((row) => isBudgetCashType(row.type))
+    .map((row) => ({ date: startingDay, currency: row.currency, amount: toMinor(row.balance_minor) }));
+
+  // Received per month: income, savings interest, and cash accounts opened that month.
+  const receivedByMonth = new Map<Month, DatedAmount[]>();
+  const addReceived = (amount: DatedAmount) => {
+    const key = monthOf(amount.date);
+    receivedByMonth.set(key, [...(receivedByMonth.get(key) ?? []), amount]);
+  };
+  for (const row of inflows) {
+    addReceived({ date: row.date, currency: row.account.currency, amount: toMinor(row.amount_minor) });
+  }
+  for (const row of openings.data) {
+    addReceived({ date: row.opening_date, currency: row.currency, amount: toMinor(row.opening_balance_minor) });
+  }
+
+  // Rates for every day involved; only the currencies that need converting.
+  const currencies = new Set([...starting, ...[...receivedByMonth.values()].flat()].map((a) => a.currency));
+  currencies.delete(base);
+  const quotes = [...currencies, base].filter((code) => code !== FX_PIVOT);
+  const rates = await readRates(supabase, quotes, startingDay, through, currencies.size > 0);
+
+  const missing = new Set<string>();
+  const toBase = (amounts: readonly DatedAmount[]): Minor => {
+    const result = toBaseAtDates(amounts, base, rates);
+    result.missing.forEach((code) => missing.add(code));
+    return result.total;
+  };
+
+  const startingMoney = toBase(starting);
+  const received = new Map([...receivedByMonth].map(([key, amounts]) => [key, toBase(amounts)]));
+
+  const assignedByMonth = new Map<Month, Minor>();
+  const thisMonth = new Map<string, Minor>();
+  for (const row of assignments) {
+    const amount = toMinor(row.amount_minor);
+    const key = row.budget_month.month;
+    assignedByMonth.set(key, minor((assignedByMonth.get(key) ?? 0n) + amount));
+    if (key === month) thisMonth.set(row.category_id, amount);
+  }
+
+  const months = budgetMonths({ start, through: month, startingMoney, received, assigned: assignedByMonth });
+  const summary = months[months.length - 1];
+  if (!summary) throw new Error(`No budget summary for ${month}`);
+
+  return {
+    month,
+    firstMonth,
+    lastMonth,
+    currentMonth,
+    baseCurrency: base,
+    locale: prefs.locale,
+    summary,
+    isFirstMonth: start === month,
+    lines: budgetLines(categories, thisMonth, prefs.locale),
+    missingRates: [...missing].sort(),
+  };
+}
+
+/** Stored rates for `quotes` from the last one on or before `from` through `through`. */
+async function readRates(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  quotes: readonly string[],
+  from: string,
+  through: string,
+  needed: boolean,
+): Promise<DatedRateRow[]> {
+  if (!needed || quotes.length === 0) return [];
+  const [seed, rows] = await Promise.all([
+    supabase.rpc("fx_rates_on", { p_date: from }),
+    readAll((a, b) =>
+      supabase
+        .from("fx_rates")
+        .select("date, quote, rate_per_usd::text")
+        .in("quote", [...quotes])
+        .gt("date", from)
+        .lte("date", through)
+        .order("date")
+        .order("quote")
+        .range(a, b)
+        .overrideTypes<{ date: string; quote: string; rate_per_usd: string }[], { merge: false }>(),
+    ),
+  ]);
+  if (seed.error) throw seed.error;
+  return [
+    ...seed.data
+      .filter((row) => quotes.includes(row.quote))
+      .map((row) => ({ quote: row.quote, ratePerUsd: row.rate_per_usd, date: row.date })),
+    ...rows.map((row) => ({ quote: row.quote, ratePerUsd: row.rate_per_usd, date: row.date })),
+  ];
+}
+
+/**
+ * Expense categories for the budget, in the categories screen's order (each
+ * parent followed by its children): active ones, plus archived ones that
+ * still have money this month so it stays visible. "Ajustes" is left out:
+ * reconcile differences aren't something to plan for.
+ */
+function budgetLines(
+  categories: readonly Category[],
+  assigned: ReadonlyMap<string, Minor>,
+  locale: string,
+): BudgetCategoryLine[] {
+  const expense = categories.filter((c) => c.kind === "expense" && c.systemKey !== "adjustments_out");
+  const rollup = assignedRollup(expense, assigned);
+  const shown = expense.filter((c) => !c.archived || (rollup.get(c.id)?.total ?? 0n) > 0n);
+  const line = (category: Category): BudgetCategoryLine => ({
+    category,
+    ...(rollup.get(category.id) ?? { own: minor(0n), total: minor(0n) }),
+  });
+  return buildCategoryTree(shown, locale).flatMap((node) => [line(node.category), ...node.children.map(line)]);
+}

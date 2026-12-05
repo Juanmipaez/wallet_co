@@ -212,6 +212,15 @@ expected_income     (date date, amount_minor bigint, currency, account_id null,
 budget_months       (month char(7) 'YYYY-MM')  unique (user_id, month)
 budget_assignments  (budget_month_id, category_id, amount_minor bigint)  -- base currency
                      unique (budget_month_id, category_id)
+-- #52: a month row exists once the user assigns money in it; the earliest one
+--   is where the budget starts. Only expense categories (guard trigger); a
+--   parent and its children can each have an amount. amount_minor > 0: no row
+--   means 0. Deleting a category, or changing it to income, removes its
+--   assignments (the money goes back to To assign).
+-- set_budget_assignment(month, category_id, amount_minor) creates the month
+--   row if needed and inserts, updates or (0) deletes, in one transaction.
+-- account_balances_on(date): each account opened by that day, with its
+--   balance at the end of it (opening + transactions dated up to it).
 
 fx_rates            (date date, quote char(3), rate_per_usd numeric(20,10),  -- global
                      source ('trm'|'ecb'), created_at, updated_at)
@@ -414,15 +423,21 @@ Target: amount + category + save = **3 taps** for the common case.
     - **"Compras a cuotas"**: purchases with $n > 1$ that still have installments to bill, newest first, in the bank's format (`00 DE 12` = billed by the last closed statement), with a progress bar and the principal not yet billed (`purchaseProgress`). Hidden when there are none.
     - The page reads the card's expenses from the last 50 months (a purchase can't bill longer than 48 statements) through RLS (`src/lib/db/card-purchases.ts`). Leak alerts are M4.
 - **Budget:** to-assign at top, categories with assigned / spent / left, expected income list, card coverage.
+  - *As built (#52):* `/budget?month=YYYY-MM`, from the oldest account's month through next month (default: this month). A month switcher; the "Por asignar" card (red with "Asignaste $X más de lo que tienes" when negative) with its parts: "Dinero inicial" in the first month or "Del mes anterior", "Recibido este mes", "Asignado este mes". Below, "Gastos": each expense category with an inline amount field (the category's own amount) that saves on leaving it or Enter; blank = 0. A parent with assigned children also shows "$X con subcategorías". Archived categories appear only while they have money that month.
 
 ## 9. Budget: "plan & track"
 
 Per month $m$, all values in base currency:
 
-- $\text{Received}_m$ = sum of `income` transactions dated in $m$ (excluding transfers and adjustments).
-- $\text{Carryover}_m$ = $\text{ToAssign}_{m-1}$ (unassigned money rolls forward; category leftovers do **not** roll over in v1).
+- $\text{Received}_m$ = sum of `income` **and `interest`** (savings interest) transactions dated in $m$, on any account (excluding transfers and adjustments), plus the opening balances of cash accounts opened in $m$ (a wallet added later with money in it). Decided 2026-12-03 (#52).
+- **Cash accounts** = `cash`, `savings`, `checking`, `wallet` (`BUDGET_CASH_TYPES`). Cards, loans, CDTs and investments aren't money to assign.
+- **Start month** $s$ = the earliest month with a budget (`budget_months`), or the viewed month if that's earlier or there's no budget yet.
+- **Starting money** = the cash accounts' balances at the end of the month before $s$, each converted at that day's rate. It's $\text{Carryover}_s$. Not the opening balances: money spent before budgeting started is gone. Card debt at the start isn't subtracted; the card coverage check handles cards. Decided 2026-12-05 (#52).
+- $\text{Carryover}_m$ = $\text{ToAssign}_{m-1}$ for $m > s$ (unassigned money rolls forward, negative too; category leftovers do **not** roll over in v1).
 - $\text{ToAssign}_m = \text{Received}_m + \text{Carryover}_m - \sum \text{Assigned}_{m,c}$. Show red if negative.
-- $\text{Spent}_{m,c}$ = expenses in category $c$ (and its children) dated in $m$. **Card purchases count at purchase date**, not when the card is paid. Card payments are transfers and never count as spending.
+- **Parents and children:** money can be assigned to a parent and to its children; each assignment counts once in To assign, and a parent's row shows its own amount plus its children's. "Ajustes" (`adjustments_out`) isn't offered.
+- **Conversion:** amounts are summed exactly per day and currency, then converted at that day's rate (the last known one on or before it) and rounded half-up once. A currency with no rate yet is left out and named on screen.
+- $\text{Spent}_{m,c}$ = expenses in category $c$ (and its children) dated in $m$, including engine charges (`fee`, `installment_interest`) in their system category. **Card purchases count at purchase date**, not when the card is paid. Card payments are transfers and never count as spending.
 - **Expected income:** user-entered items for money not yet received. Shown separately; can be "pre-assigned" but the UI marks those categories as *relying on expected money*. Marking an item received links it to the real income transaction.
 - **Safe to spend today** = $\dfrac{\sum_{c \in \text{flexible}} \max(0, \text{Assigned}_{m,c} - \text{Spent}_{m,c})}{\text{days left in } m \text{ (incl. today)}}$.
 - **Card coverage check** for each card's next due date $D$: $\text{Owed}_D$ vs. $\text{Cash}_{\text{now}} + \text{Expected}_{\le D} - \text{OtherDues}_{\le D}$, where Cash = balances of cash/savings/checking/wallet accounts. States: covered ✅ / covered only with expected money ⚠️ / short ❌ with amount.
