@@ -21,6 +21,7 @@ import {
   type ExpectedIncomeFormInput,
   type ReceiveFormInput,
 } from "@/lib/budget/expected-income-schemas";
+import { receiveReturnPath } from "@/lib/budget/month-param";
 import { dbBigint } from "@/lib/db/amounts";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { createClient } from "@/lib/db/server";
@@ -162,6 +163,8 @@ export async function receiveExpectedIncome(
   id: string,
   input: ReceiveFormInput,
   month: string,
+  /** "home" when opened from Home (#61): saving goes back there. */
+  from?: string,
 ): Promise<ActionResult<null, ExpectedIncomeErrorKey>> {
   if (!z.uuid().safeParse(id).success) return { ok: false, error: "notFound" };
   const supabase = await createClient();
@@ -182,7 +185,8 @@ export async function receiveExpectedIncome(
   });
   if (error) return { ok: false, error: expectedIncomeErrorFromDb(error.code) };
 
+  revalidatePath("/");
   revalidatePath("/budget");
   revalidatePath("/activity");
-  redirect(budgetPath(month));
+  redirect(receiveReturnPath(month, from));
 }

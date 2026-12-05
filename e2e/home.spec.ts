@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { todayInTimeZone } from "@/lib/dates";
 import { monthOf, safeToSpend } from "@/lib/finance/budget";
+import { addDays } from "@/lib/finance/dates";
 import { formatMoney, minor } from "@/lib/finance/money";
 import { format } from "@/lib/i18n";
 
@@ -13,6 +14,7 @@ const h = m.home;
 const b = m.budget;
 const q = m.quickAdd;
 const t = m.transactions;
+const e = m.budget.expected;
 
 /** COP pesos → the app's display text, e.g. 700000 → "$ 700.000". */
 const cop = (pesos: number) => formatMoney(minor(BigInt(pesos) * 100n), "COP", "es-CO");
@@ -98,4 +100,83 @@ test("Home shows net worth, safe to spend, the budget, the next card payment and
   // The budget bar opens Budget.
   await budget.click();
   await page.waitForURL((url) => url.pathname === "/budget");
+});
+
+/** A visible form field by its label (pages visited before stay in the DOM, hidden). */
+function field(page: Page, label: string) {
+  return page.getByLabel(label).filter({ visible: true });
+}
+
+/** Adds an expected income item from Budget, dated `date`, in "Honorarios" (receiving needs a category). */
+async function addExpected(page: Page, amount: string, note: string, date: string) {
+  await page.goto("/budget");
+  await page.getByRole("link", { name: e.add, exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/budget/expected/new");
+  await field(page, e.form.amount).fill(amount);
+  await field(page, e.form.date).fill(date);
+  await field(page, e.form.category).selectOption({ label: "Honorarios" });
+  await field(page, e.form.note).fill(note);
+  await page.getByRole("button", { name: e.form.save, exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/budget");
+}
+
+/** Marks a Home item received into "Caja" and expects to land back Home. */
+async function receiveFromHome(page: Page, note: string) {
+  const item = page.getByTestId("home-expected-item").filter({ hasText: note });
+  await item.getByRole("link", { name: e.markReceived, exact: true }).click();
+  await page.waitForURL((url) => url.pathname.endsWith("/receive") && url.searchParams.get("from") === "home");
+  // The back link above the title (the tab bar has an "Inicio" link too).
+  const back = page.getByRole("heading", { name: e.receive.title, level: 2 }).locator("xpath=preceding-sibling::a[1]");
+  await expect(back).toHaveText(e.backHome);
+  await expect(back).toHaveAttribute("href", "/");
+  await field(page, e.receive.account).selectOption({ label: "Caja · COP" });
+  await page.getByRole("button", { name: e.receive.confirm, exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/");
+}
+
+test("Home lists expected income due within 7 days, overdue first, and marks it received (#61)", async ({
+  page,
+  request,
+}) => {
+  const today = todayInTimeZone(new Date(), "America/Bogota");
+  await signUpAndOnboard(page, request, `e2e-home-expected-${test.info().project.name}-${Date.now()}@example.test`);
+  await createAccount(page, "Caja", "COP", "1m");
+
+  const section = page.getByRole("region", { name: h.expectedDue.title });
+  const items = page.getByTestId("home-expected-item");
+
+  // Nothing expected: no section.
+  await page.goto("/");
+  await expect(page.getByTestId("net-worth")).toBeVisible();
+  await expect(section).toHaveCount(0);
+
+  await addExpected(page, "200k", "Bono soon", addDays(today, 3));
+  await addExpected(page, "500k", "Pago proyecto", addDays(today, -3));
+  await addExpected(page, "900k", "Prima later", addDays(today, 8));
+  await addExpected(page, "100k", "Reembolso cancelado", addDays(today, -1));
+  await page.getByRole("link", { name: format(e.edit, { name: "Reembolso cancelado" }) }).click();
+  await page.waitForURL((url) => url.pathname.endsWith("/edit"));
+  await page.getByRole("button", { name: e.cancelItem, exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/budget");
+
+  // Due within 7 days or overdue, overdue first; not day 8, not cancelled.
+  await page.goto("/");
+  await expect(items).toHaveCount(2);
+  await expect(items.first()).toContainText("Pago proyecto");
+  await expect(items.first()).toContainText(e.overdue);
+  await expect(items.first()).toContainText(cop(500_000));
+  await expect(items.last()).toContainText("Bono soon");
+  await expect(items.last()).not.toContainText(e.overdue);
+  await expect(section).not.toContainText("Prima later");
+  await expect(section).not.toContainText("Reembolso cancelado");
+  await expect(section.getByRole("link", { name: h.expectedDue.all })).toHaveAttribute("href", "/budget");
+
+  // "Marcar recibido" comes back Home, and the item leaves the list.
+  await receiveFromHome(page, "Pago proyecto");
+  await expect(items).toHaveCount(1);
+  await expect(page.getByTestId("net-worth")).toHaveText(cop(1_500_000));
+
+  // Nothing left due: the section hides.
+  await receiveFromHome(page, "Bono soon");
+  await expect(section).toHaveCount(0);
 });

@@ -38,6 +38,7 @@ const SELECT =
 export function ReceiveExpectedIncomeForm({
   itemId,
   month,
+  from,
   defaults,
   accounts,
   categories,
@@ -46,6 +47,8 @@ export function ReceiveExpectedIncomeForm({
   itemId: string;
   /** The Budget month to go back to. */
   month: string;
+  /** "home" when opened from Home (#61): saving goes back there instead. */
+  from?: string;
   defaults: ReceiveFormDefaults;
   accounts: { id: string; name: string; currency: string }[];
   /** Income categories, in tree order. */
@@ -77,8 +80,8 @@ export function ReceiveExpectedIncomeForm({
     setError(null);
     const input: ReceiveFormInput = { accountId, amount, categoryId, date, note };
     startTransition(async () => {
-      // On success the action redirects to the Budget; a result only comes back on error.
-      const result = await receiveExpectedIncome(itemId, input, month);
+      // On success the action redirects (Budget, or Home); a result only comes back on error.
+      const result = await receiveExpectedIncome(itemId, input, month, from);
       if (!result.ok) setError(result.error);
     });
   }

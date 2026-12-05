@@ -507,6 +507,7 @@ export const esCO = {
       restoring: "Restaurando…",
       edit: "Editar {name}",
       back: "Presupuesto",
+      backHome: "Inicio",
       notFound: "Este ingreso esperado ya no existe.",
       notEditable: "Este ingreso ya no está pendiente, así que no se puede editar.",
       form: {
@@ -577,6 +578,10 @@ export const esCO = {
     nextCard: {
       title: "Próximo pago de tarjeta",
       all: "Ver todas",
+    },
+    expectedDue: {
+      title: "Ingresos por llegar",
+      all: "Ver todos",
     },
     recent: {
       title: "Últimos movimientos",

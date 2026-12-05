@@ -5,6 +5,7 @@ import {
   categoryProgress,
   daysLeftInMonth,
   expectedCover,
+  expectedDueSoon,
   flexibleLeft,
   parentRollup,
   relyingCategories,
@@ -540,5 +541,41 @@ describe("safeToSpend (#55)", () => {
 
   it("is null for a month other than today's", () => {
     expect(safeToSpend({ month: "2027-01", today: "2026-12-05", flexibleLeft: m(100n), short: m(0n) })).toBeNull();
+  });
+});
+
+describe("expectedDueSoon (#61)", () => {
+  type Item = { id: string; date: string; status: "expected" | "received" | "cancelled" };
+  const item = (id: string, date: string, status: Item["status"] = "expected"): Item => ({ id, date, status });
+  const today = "2026-12-05";
+
+  it("keeps pending items dated up to `days` from today, overdue ones included", () => {
+    const items = [
+      item("overdue", "2026-11-20"),
+      item("today", "2026-12-05"),
+      item("day7", "2026-12-12"),
+      item("day8", "2026-12-13"),
+    ];
+    expect(expectedDueSoon(items, today, 7).map((i) => i.id)).toEqual(["overdue", "today", "day7"]);
+  });
+
+  it("leaves out received and cancelled items, even overdue ones", () => {
+    const items = [item("received", "2026-12-01", "received"), item("cancelled", "2026-12-03", "cancelled")];
+    expect(expectedDueSoon(items, today, 7)).toEqual([]);
+  });
+
+  it("sorts oldest first, so overdue items come first, keeping the order of same-day items", () => {
+    const items = [item("soon", "2026-12-08"), item("a", "2026-11-30"), item("b", "2026-11-30"), item("late", "2026-11-01")];
+    expect(expectedDueSoon(items, today, 7).map((i) => i.id)).toEqual(["late", "a", "b", "soon"]);
+  });
+
+  it("crosses month and year ends", () => {
+    const items = [item("jan", "2027-01-03"), item("jan-late", "2027-01-04")];
+    expect(expectedDueSoon(items, "2026-12-28", 6).map((i) => i.id)).toEqual(["jan"]);
+  });
+
+  it("with 0 days keeps only today and overdue items", () => {
+    const items = [item("today", today), item("tomorrow", "2026-12-06")];
+    expect(expectedDueSoon(items, today, 0).map((i) => i.id)).toEqual(["today"]);
   });
 });
