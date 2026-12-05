@@ -207,11 +207,11 @@ export function transactionErrorFromDb(code: string | undefined): TransactionErr
 }
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const RETURN_PATH = new RegExp(`^/(activity(\\?label=${UUID})?|accounts/${UUID})$`);
+const RETURN_PATH = new RegExp(`^/(activity(\\?label=${UUID})?|accounts/${UUID})?$`);
 
 /**
- * Where to go after saving: the Activity tab (filtered by a label or not) or an
- * account's page. Anything else → Activity.
+ * Where to go after saving: Home (#57), the Activity tab (filtered by a label
+ * or not) or an account's page. Anything else → Activity.
  */
 export function safeReturnPath(value: unknown): string {
   return typeof value === "string" && RETURN_PATH.test(value) ? value : "/activity";

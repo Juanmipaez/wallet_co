@@ -363,6 +363,10 @@ describe("safeReturnPath", () => {
     expect(safeReturnPath(`/accounts/${ACCOUNT_ID}`)).toBe(`/accounts/${ACCOUNT_ID}`);
   });
 
+  it("allows Home (#57)", () => {
+    expect(safeReturnPath("/")).toBe("/");
+  });
+
   it("allows Activity filtered by a label", () => {
     expect(safeReturnPath(`/activity?label=${ACCOUNT_ID}`)).toBe(`/activity?label=${ACCOUNT_ID}`);
   });
@@ -372,6 +376,8 @@ describe("safeReturnPath", () => {
     "//evil.example",
     "/accounts/x",
     "/settings",
+    "",
+    "/?next=//evil.example",
     "/activity?label=x",
     "/activity?next=//evil.example",
     undefined,

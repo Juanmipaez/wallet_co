@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 
 import type { AccountType } from "@/lib/finance/accounts";
@@ -75,8 +76,11 @@ async function fetchBalances(supabase: Client, accountId?: string): Promise<Map<
   return balances;
 }
 
-/** The signed-in user's accounts (RLS), oldest first, with balances. Reads the session. */
-export async function listAccounts(): Promise<Account[]> {
+/**
+ * The signed-in user's accounts (RLS), oldest first, with balances. Reads the
+ * session. Read once per request (React `cache`): Home's loaders all need it (#57).
+ */
+export const listAccounts = cache(async (): Promise<Account[]> => {
   const supabase = await createClient();
   const [{ data, error }, balances] = await Promise.all([
     supabase.from("accounts").select(COLUMNS).order("sort_order").order("created_at"),
@@ -84,7 +88,7 @@ export async function listAccounts(): Promise<Account[]> {
   ]);
   if (error) throw error;
   return data.map((row) => toAccount(row, balances));
-}
+});
 
 /** One of the user's accounts, or null if it doesn't exist or isn't theirs. */
 export async function getAccount(id: string): Promise<Account | null> {

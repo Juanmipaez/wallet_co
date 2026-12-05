@@ -565,5 +565,23 @@ export const esCO = {
   home: {
     greeting: "Hola, {name}",
     greetingNoName: "Hola",
+    empty: "Agrega tu primera cuenta para ver aquí tu patrimonio, tu presupuesto y tus movimientos.",
+    netWorth: "Patrimonio neto",
+    budget: {
+      title: "Presupuesto de este mes",
+      spentOf: "Gastado {spent} de {assigned}",
+      left: "Quedan {amount}",
+      over: "Te pasaste {amount}",
+      nothingAssigned: "Aún no has asignado dinero este mes. Toca para planear.",
+    },
+    nextCard: {
+      title: "Próximo pago de tarjeta",
+      all: "Ver todas",
+    },
+    recent: {
+      title: "Últimos movimientos",
+      all: "Ver todos",
+      empty: "Aún no tienes movimientos. Toca + para anotar el primero.",
+    },
   },
 } as const;

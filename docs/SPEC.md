@@ -425,6 +425,13 @@ Target: amount + category + save = **3 taps** for the common case.
 ### 8.3 Key screens
 
 - **Home:** net worth, "safe to spend today", budget bar, next card due ("BBVA · 15 nov · $561.905 · covered ✅"), last 5 transactions.
+  - *As built (#57):* under the greeting, top to bottom:
+    - **"Patrimonio neto"**: the same box as Accounts' total (active accounts at today's rate, §7), with the converted, stale (> 4 days) and missing-rate notes.
+    - **"Disponible para gastar hoy"**: the Budget screen's card (§9).
+    - **"Presupuesto de este mes"**: "Gastado $X de $Y" (everything spent in any expense category vs. everything assigned this month), a bar and "Quedan $Z" or, in red, "Te pasaste $Z". With nothing assigned or spent it invites to plan. Taps through to Budget.
+    - **"Próximo pago de tarjeta"**: the first card by due date from the coverage check (§9), as on Budget; "Ver todas" goes to Budget when more cards owe something. Hidden when no card owes anything.
+    - **"Últimos movimientos"**: the 5 newest, by day like Activity; "Ver todos" opens Activity. Editing one comes back to Home.
+    - With no accounts yet, Home only offers "Agregar cuenta".
 - **Account detail:** balance, simulated vs. last reconciled, transaction list, engine settings, "Reconcile" button, "Show the math" for any engine row.
   - *As built (#41):* under the balance, "Conciliada hoy con el banco" / "Conciliada con el banco el 2 dic" / "Aún no la has conciliado con el banco". "Conciliar" (hidden for archived accounts) opens `/accounts/[id]/reconcile`: one field, "¿Cuánto tienes según el banco?" or, for cards and loans, "¿Cuánto debes según el banco?" (positive, like the opening balance; a leading "−" is allowed). A live preview shows the app balance, the bank balance and the signed difference before confirming. Tapping a reconcile adjustment shows a hint and Delete only.
 - **Card detail:** current cycle spend, projected pago total / mínimo, interest so far this cycle, purchases with installments, leak alerts.

@@ -1,14 +1,22 @@
 import { Suspense } from "react";
 
 import { Greeting } from "@/components/home/greeting";
+import { HomeOverview } from "@/components/home/home-overview";
+import { DEFAULT_LOCALE } from "@/config/app";
+import { getMessages } from "@/lib/i18n";
 
-// Placeholder home until the M3 dashboard (SPEC §8.3).
+// The dashboard (#57, SPEC §8.3).
 export default function HomePage() {
+  const m = getMessages(DEFAULT_LOCALE);
+
   return (
-    <div className="py-6">
-      {/* Reads the session, so it streams in behind the boundary. */}
+    <div className="pt-6">
+      {/* Both read the session, so they stream in behind their boundaries. */}
       <Suspense fallback={<div className="h-8" aria-hidden />}>
         <Greeting />
+      </Suspense>
+      <Suspense fallback={<div className="my-6 h-28 rounded-xl border border-border" aria-hidden />}>
+        <HomeOverview messages={m} />
       </Suspense>
     </div>
   );

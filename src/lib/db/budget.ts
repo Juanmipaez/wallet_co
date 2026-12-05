@@ -83,6 +83,8 @@ export type BudgetView = {
   baseCurrency: string;
   locale: string;
   summary: BudgetMonthSummary;
+  /** Everything spent in the month, every expense category ("Otros gastos" too), in base currency (#57). */
+  spent: Minor;
   /** True when this is the budget's first month: its carryover is the starting money. */
   isFirstMonth: boolean;
   /** Expense categories in tree order: each parent followed by its children. */
@@ -301,6 +303,7 @@ export async function getBudgetView(requestedMonth: string | undefined): Promise
     baseCurrency: base,
     locale: prefs.locale,
     summary,
+    spent: minor([...spending.spent.values()].reduce((sum, amount) => sum + amount, 0n)),
     isFirstMonth: start === month,
     lines: budgetLines(categories, thisMonth, spending.spent, relying, prefs.locale),
     expected: { items: expectedItems, total: expectedTotal, ...cover },

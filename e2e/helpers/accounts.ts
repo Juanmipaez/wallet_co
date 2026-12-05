@@ -15,3 +15,18 @@ export async function createAccount(page: Page, name: string, currency: string, 
   await page.waitForURL((url) => url.pathname === "/accounts");
   await expect(page.getByText(name)).toBeVisible();
 }
+
+/** A card opened today owing `debt`, statement on the 20th, due on the 5th. */
+export async function createCard(page: Page, name: string, debt: string, today: string) {
+  const f = a.form;
+  await page.goto("/accounts/new");
+  await page.getByLabel(f.name).fill(name);
+  await page.getByText(a.types.credit_card, { exact: true }).click();
+  await page.getByLabel(f.debt).fill(debt);
+  await page.getByLabel(f.date).fill(today);
+  await page.getByLabel(f.card.statementDay, { exact: true }).fill("20");
+  await page.getByLabel(f.card.dueDay, { exact: true }).fill("5");
+  await page.getByLabel(f.card.defaultInstallments, { exact: true }).fill("1");
+  await page.getByRole("button", { name: f.save }).click();
+  await page.waitForURL((url) => url.pathname === "/accounts");
+}
