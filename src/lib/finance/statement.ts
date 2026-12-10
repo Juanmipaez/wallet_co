@@ -192,6 +192,27 @@ export function purchaseProgress(
   };
 }
 
+/**
+ * Purchases on installments about to finish (#64, SPEC §8.3): already started
+ * (at least `01 DE n`) with 1..`maxLeft` installments still to bill as of the
+ * last closed statement. Same progress as the card's page (purchaseProgress);
+ * keeps the input order.
+ */
+export function installmentsEndingSoon<P extends CardPurchase>(
+  purchases: readonly P[],
+  lastStatement: string,
+  statementDay: number,
+  maxLeft: number,
+): { purchase: P; progress: { billed: number; remaining: Minor }; left: number }[] {
+  return purchases
+    .filter((purchase) => purchase.installments > 1)
+    .map((purchase) => {
+      const progress = purchaseProgress(purchase, lastStatement, statementDay);
+      return { purchase, progress, left: purchase.installments - progress.billed };
+    })
+    .filter(({ progress, left }) => progress.billed >= 1 && left >= 1 && left <= maxLeft);
+}
+
 export type StatementProjection = {
   cycle: Cycle;
   /** Purchases dated in the cycle, every installment count. */

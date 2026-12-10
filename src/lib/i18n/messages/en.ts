@@ -588,6 +588,9 @@ export const en = {
       title: "Income coming up",
       all: "See all",
     },
+    installmentsEnding: {
+      title: "Installments ending soon",
+    },
     reconcileDue: {
       title: "Accounts to reconcile",
       reconciled: "Reconciled {days} days ago",

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 
 import { addDays } from "@/lib/finance/dates";
@@ -31,9 +32,10 @@ const PAGE_SIZE = 1000;
  * still matter on or after `today`: a purchase's last installment is billed
  * at most MAX_INSTALLMENTS statements after its own, so anything older than
  * that (plus a month's margin) is fully billed. Oldest first. Amounts and
- * rates are read as text so they never pass through a float.
+ * rates are read as text so they never pass through a float. Read once per
+ * request (React `cache`): Home's card coverage and installments both need it (#64).
  */
-export async function listCardPurchases(accountId: string, today: string): Promise<CardPurchaseRow[]> {
+export const listCardPurchases = cache(async (accountId: string, today: string): Promise<CardPurchaseRow[]> => {
   if (!z.uuid().safeParse(accountId).success) return [];
   const since = addDays(today, -31 * (MAX_INSTALLMENTS + 2));
   const supabase = await createClient();
@@ -70,4 +72,4 @@ export async function listCardPurchases(accountId: string, today: string): Promi
     note: row.note,
     category: row.category,
   }));
-}
+});

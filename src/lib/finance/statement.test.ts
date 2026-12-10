@@ -11,6 +11,7 @@ import {
   cycleOf,
   installmentNumber,
   installmentPrincipal,
+  installmentsEndingSoon,
   interestThrough,
   purchaseProgress,
   statementDateIn,
@@ -356,5 +357,51 @@ describe("purchaseProgress", () => {
   it("stops at n DE n with nothing left", () => {
     expect(purchaseProgress(purchase, "2026-12-30", 30)).toEqual({ billed: 3, remaining: minor(0n) });
     expect(purchaseProgress(purchase, "2027-06-30", 30)).toEqual({ billed: 3, remaining: minor(0n) });
+  });
+});
+
+describe("installmentsEndingSoon", () => {
+  // Statements on the 30th; the last closed one is 2026-11-30.
+  const last = "2026-11-30";
+  const twelve = { id: "twelve", date: "2025-12-10", amount: cop(1200), installments: 12, rateEa: BBVA_RATE }; // 11 DE 12
+  const six = { id: "six", date: "2026-06-10", amount: cop(600), installments: 6, rateEa: BBVA_RATE }; // 05 DE 06
+  const three = { id: "three", date: "2026-09-10", amount: cop(300), installments: 3, rateEa: BBVA_RATE }; // 02 DE 03
+  const done = { id: "done", date: "2026-08-10", amount: cop(300), installments: 3, rateEa: BBVA_RATE }; // 03 DE 03
+  const fresh = { id: "fresh", date: "2026-11-10", amount: cop(200), installments: 2, rateEa: BBVA_RATE }; // 00 DE 02
+  const early = { id: "early", date: "2026-10-10", amount: cop(1200), installments: 12, rateEa: BBVA_RATE }; // 01 DE 12
+  const single = { id: "single", date: "2026-11-10", amount: cop(100), installments: 1, rateEa: null };
+
+  it("keeps started purchases with 1 or 2 installments left, with their progress", () => {
+    const result = installmentsEndingSoon([twelve, six, three, done, fresh, early, single], last, 30, 2);
+    expect(result.map(({ purchase, progress, left }) => [purchase.id, progress.billed, left])).toEqual([
+      ["twelve", 11, 1],
+      ["six", 5, 1],
+      ["three", 2, 1],
+    ]);
+    // The same numbers as the card's page: purchaseProgress, untouched.
+    expect(result[0]?.progress).toEqual(purchaseProgress(twelve, last, 30));
+    report("11 DE 12 still to bill", pesos(cop(100)), pesos(result[0]?.progress.remaining ?? 0n));
+    expect(result[0]?.progress.remaining).toBe(cop(100));
+  });
+
+  it("counts 2 left too, and not one before", () => {
+    // 10 DE 12, 04 DE 06, 01 DE 03: 2 left each. 09 DE 12 has 3.
+    const result = installmentsEndingSoon([twelve, six, three], "2026-10-30", 30, 2);
+    expect(result.map(({ purchase, left }) => [purchase.id, left])).toEqual([
+      ["twelve", 2],
+      ["six", 2],
+      ["three", 2],
+    ]);
+    expect(installmentsEndingSoon([twelve], "2026-09-30", 30, 2)).toEqual([]);
+  });
+
+  it("leaves out purchases that haven't started, even at 2 installments", () => {
+    expect(installmentsEndingSoon([fresh], last, 30, 2)).toEqual([]);
+    expect(installmentsEndingSoon([fresh], "2026-12-30", 30, 2).map(({ left }) => left)).toEqual([1]);
+  });
+
+  it("is empty when nothing is ending", () => {
+    expect(installmentsEndingSoon([], last, 30, 2)).toEqual([]);
+    expect(installmentsEndingSoon([done, early, single], last, 30, 2)).toEqual([]);
   });
 });
