@@ -23,6 +23,10 @@ const PHONE = {
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // One `next dev` server compiles routes on demand: with Playwright's
+  // default (half the CPU cores) it falls behind and tests time out at
+  // random (#81). 4 is stable; CI runners have 2 cores. `--workers` overrides.
+  workers: process.env.CI ? 2 : 4,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
