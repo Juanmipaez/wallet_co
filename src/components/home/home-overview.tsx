@@ -6,14 +6,17 @@ import { SafeToSpendCard } from "@/components/budget/safe-to-spend-card";
 import { BudgetBar } from "@/components/home/budget-bar";
 import { ExpectedIncomeDue } from "@/components/home/expected-income-due";
 import { NextCardPayment } from "@/components/home/next-card-payment";
+import { ReconcileReminders } from "@/components/home/reconcile-reminders";
 import { RecentTransactions } from "@/components/home/recent-transactions";
 import { ToAssignNotice } from "@/components/home/to-assign-notice";
 import { buttonVariants } from "@/components/ui/button";
-import { EXPECTED_DUE_SOON_DAYS } from "@/config/app";
+import { EXPECTED_DUE_SOON_DAYS, RECONCILE_REMINDER_DAYS } from "@/config/app";
+import { reconcileDue } from "@/lib/accounts/reconcile-due";
 import { listAccounts } from "@/lib/db/accounts";
 import { getBudgetView } from "@/lib/db/budget";
 import { getCardCoverage } from "@/lib/db/card-coverage";
 import { getNetWorth } from "@/lib/db/net-worth";
+import { getProfilePrefs } from "@/lib/db/profile";
 import { listTransactions } from "@/lib/db/transactions";
 import { expectedDueSoon } from "@/lib/finance/budget";
 import type { Messages } from "@/lib/i18n";
@@ -23,13 +26,14 @@ const RECENT_COUNT = 5;
 
 /**
  * The dashboard (#57, SPEC §8.3): net worth, safe to spend today, this month's
- * budget, money left to assign (#62), the next card payment, expected income due soon (#61) and the
- * latest transactions. Reads the session: render inside <Suspense>.
+ * budget, money left to assign (#62), the next card payment, expected income due soon (#61), accounts to
+ * reconcile (#63) and the latest transactions. Reads the session: render inside <Suspense>.
  */
 export async function HomeOverview({ messages: m }: { messages: Messages }) {
   // Profile and accounts are read once per request (React cache), not per loader.
-  const [accounts, netWorth, budget, coverage, recent] = await Promise.all([
+  const [accounts, prefs, netWorth, budget, coverage, recent] = await Promise.all([
     listAccounts(),
+    getProfilePrefs(),
     getNetWorth(),
     getBudgetView(undefined),
     getCardCoverage(),
@@ -81,6 +85,10 @@ export async function HomeOverview({ messages: m }: { messages: Messages }) {
         locale={budget.locale}
         messages={m.home.expectedDue}
         expectedMessages={m.budget.expected}
+      />
+      <ReconcileReminders
+        items={reconcileDue(accounts, budget.today, prefs.timezone, RECONCILE_REMINDER_DAYS)}
+        messages={m.home.reconcileDue}
       />
       <RecentTransactions
         transactions={recent.transactions}

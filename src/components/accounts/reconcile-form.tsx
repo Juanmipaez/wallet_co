@@ -7,7 +7,9 @@ import { reconcileAccount } from "@/app/(app)/accounts/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { reconcileReturnPath } from "@/lib/accounts/reconcile-due";
 import { parseReconcileAmount, type ReconcileErrorKey } from "@/lib/accounts/schemas";
+import { FROM_HOME } from "@/lib/budget/month-param";
 import { isDebtType, type AccountType } from "@/lib/finance/accounts";
 import { formatMoney, minor, toMinor } from "@/lib/finance/money";
 import { reconcileDifference, reconciledBalance } from "@/lib/finance/reconcile";
@@ -24,6 +26,7 @@ export function ReconcileForm({
   currency,
   appBalance,
   locale,
+  fromHome = false,
   messages: m,
 }: {
   accountId: string;
@@ -32,6 +35,8 @@ export function ReconcileForm({
   /** The app's balance in minor units, as an exact integer string. */
   appBalance: string;
   locale: string;
+  /** Opened from Home (#63): Cancel and saving go back there. */
+  fromHome?: boolean;
   messages: Messages["accountDetail"]["reconcile"];
 }) {
   const [amount, setAmount] = useState("");
@@ -51,8 +56,8 @@ export function ReconcileForm({
       return;
     }
     startTransition(async () => {
-      // On success the action redirects to the account; a result only comes back on error.
-      const result = await reconcileAccount(accountId, { amount });
+      // On success the action redirects (the account, or Home); a result only comes back on error.
+      const result = await reconcileAccount(accountId, { amount }, fromHome ? FROM_HOME : undefined);
       if (!result.ok) setError(result.error);
     });
   }
@@ -119,7 +124,7 @@ export function ReconcileForm({
 
       <div className="grid grid-cols-2 gap-2">
         <Link
-          href={`/accounts/${accountId}`}
+          href={reconcileReturnPath(accountId, fromHome ? FROM_HOME : undefined)}
           className={buttonVariants({ variant: "outline", className: "h-11" })}
         >
           {m.cancel}

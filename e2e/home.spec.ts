@@ -219,3 +219,47 @@ test("Home shows money left to assign, the same as Budget, and hides it at 0 or 
   await expect(page.getByTestId("budget-bar")).toBeVisible();
   await expect(notice).toHaveCount(0);
 });
+
+test("Home lists accounts not checked against the bank in 30 days and reconciles them (#63)", async ({
+  page,
+  request,
+}) => {
+  const today = todayInTimeZone(new Date(), "America/Bogota");
+  const r = m.accountDetail.reconcile;
+  await signUpAndOnboard(page, request, `e2e-home-reconcile-${test.info().project.name}-${Date.now()}@example.test`);
+  await createAccount(page, "Caja vieja", "COP", "100k", addDays(today, -45));
+  await createAccount(page, "Caja nueva", "COP", "100k", today);
+  await createAccount(page, "Caja archivada", "COP", "100k", addDays(today, -45));
+
+  // Archive the third one from its edit page.
+  await page.getByRole("link", { name: /Caja archivada/ }).click();
+  await page.waitForURL((url) => /^\/accounts\/[^/]+$/.test(url.pathname));
+  await page.goto(`${new URL(page.url()).pathname}/edit`);
+  await page.getByRole("button", { name: m.accounts.form.archive, exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/accounts");
+
+  // Only the account opened 45 days ago: not the new one, not the archived one.
+  const section = page.getByRole("region", { name: h.reconcileDue.title });
+  const items = page.getByTestId("home-reconcile-item");
+  await page.goto("/");
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText("Caja vieja");
+  await expect(items.first()).toContainText(format(h.reconcileDue.never, { days: 45 }));
+  await expect(section).not.toContainText("Caja nueva");
+  await expect(section).not.toContainText("Caja archivada");
+
+  // Its back link goes Home, and so does saving; the section then hides.
+  await items.first().getByRole("link").click();
+  await page.waitForURL((url) => url.pathname.endsWith("/reconcile") && url.searchParams.get("from") === "home");
+  const back = page
+    .getByRole("heading", { name: format(r.title, { account: "Caja vieja" }), level: 2 })
+    .locator("xpath=preceding-sibling::a[1]");
+  await expect(back).toHaveText(r.backHome);
+  await expect(back).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: r.cancel, exact: true })).toHaveAttribute("href", "/");
+  await page.getByLabel(r.balance).fill("100k");
+  await page.getByRole("button", { name: r.confirm, exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/");
+  await expect(page.getByTestId("net-worth")).toBeVisible();
+  await expect(section).toHaveCount(0);
+});

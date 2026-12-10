@@ -1,19 +1,29 @@
 import { ReconcileForm } from "@/components/accounts/reconcile-form";
 import { BackLink } from "@/components/shell/back-link";
+import { reconcileReturnPath } from "@/lib/accounts/reconcile-due";
+import { FROM_HOME } from "@/lib/budget/month-param";
 import { getAccount } from "@/lib/db/accounts";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { format, type Messages } from "@/lib/i18n";
 
-/** Reconcile page for one account (#41). Reads the session and params: render inside <Suspense>. */
+/**
+ * Reconcile page for one account (#41). With `?from=home` (#63) its back
+ * link, Cancel and saving go back to Home. Reads the session and params:
+ * render inside <Suspense>.
+ */
 export async function ReconcileLoader({
   params,
+  searchParams,
   messages,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
   messages: Messages["accountDetail"];
 }) {
-  const { id } = await params;
+  const [{ id }, { from }] = await Promise.all([params, searchParams]);
   const m = messages.reconcile;
+  // Opened from Home (#63): go back there, not to the account.
+  const fromHome = from === FROM_HOME;
   const [account, prefs] = await Promise.all([getAccount(id), getProfilePrefs()]);
 
   if (!account || account.archived) {
@@ -30,7 +40,7 @@ export async function ReconcileLoader({
   return (
     <div className="flex flex-col gap-6 py-6">
       <div className="flex flex-col gap-1">
-        <BackLink href={`/accounts/${account.id}`} label={account.name} />
+        <BackLink href={reconcileReturnPath(account.id, from)} label={fromHome ? m.backHome : account.name} />
         <h2 className="font-heading text-xl font-semibold tracking-tight">
           {format(m.title, { account: account.name })}
         </h2>
@@ -42,6 +52,7 @@ export async function ReconcileLoader({
         currency={account.currency}
         appBalance={account.balance.toString()}
         locale={prefs.locale}
+        fromHome={fromHome}
         messages={m}
       />
     </div>
