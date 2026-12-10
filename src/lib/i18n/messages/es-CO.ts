@@ -587,6 +587,9 @@ export const esCO = {
       title: "Ingresos por llegar",
       all: "Ver todos",
     },
+    installmentsEnding: {
+      title: "Cuotas por terminar",
+    },
     reconcileDue: {
       title: "Cuentas por conciliar",
       reconciled: "Conciliada hace {days} días",

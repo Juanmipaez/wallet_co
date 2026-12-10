@@ -5,6 +5,7 @@ import { NetWorthCard } from "@/components/accounts/net-worth-card";
 import { SafeToSpendCard } from "@/components/budget/safe-to-spend-card";
 import { BudgetBar } from "@/components/home/budget-bar";
 import { ExpectedIncomeDue } from "@/components/home/expected-income-due";
+import { InstallmentsEndingSoon } from "@/components/home/installments-ending-soon";
 import { NextCardPayment } from "@/components/home/next-card-payment";
 import { ReconcileReminders } from "@/components/home/reconcile-reminders";
 import { RecentTransactions } from "@/components/home/recent-transactions";
@@ -15,6 +16,7 @@ import { reconcileDue } from "@/lib/accounts/reconcile-due";
 import { listAccounts } from "@/lib/db/accounts";
 import { getBudgetView } from "@/lib/db/budget";
 import { getCardCoverage } from "@/lib/db/card-coverage";
+import { listInstallmentsEnding } from "@/lib/db/installments-ending";
 import { getNetWorth } from "@/lib/db/net-worth";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { listTransactions } from "@/lib/db/transactions";
@@ -26,17 +28,18 @@ const RECENT_COUNT = 5;
 
 /**
  * The dashboard (#57, SPEC §8.3): net worth, safe to spend today, this month's
- * budget, money left to assign (#62), the next card payment, expected income due soon (#61), accounts to
- * reconcile (#63) and the latest transactions. Reads the session: render inside <Suspense>.
+ * budget, money left to assign (#62), the next card payment, installments ending soon (#64),
+ * expected income due soon (#61), accounts to reconcile (#63) and the latest transactions. Reads the session: render inside <Suspense>.
  */
 export async function HomeOverview({ messages: m }: { messages: Messages }) {
   // Profile and accounts are read once per request (React cache), not per loader.
-  const [accounts, prefs, netWorth, budget, coverage, recent] = await Promise.all([
+  const [accounts, prefs, netWorth, budget, coverage, installmentsEnding, recent] = await Promise.all([
     listAccounts(),
     getProfilePrefs(),
     getNetWorth(),
     getBudgetView(undefined),
     getCardCoverage(),
+    listInstallmentsEnding(),
     listTransactions({ limit: RECENT_COUNT }),
   ]);
 
@@ -78,6 +81,12 @@ export async function HomeOverview({ messages: m }: { messages: Messages }) {
         messages={m.home.toAssign}
       />
       <NextCardPayment coverage={coverage} messages={m.home.nextCard} budgetMessages={m.budget} />
+      <InstallmentsEndingSoon
+        items={installmentsEnding}
+        locale={budget.locale}
+        messages={m.home.installmentsEnding}
+        installmentMessages={m.accountDetail.card.installments}
+      />
       <ExpectedIncomeDue
         // The month's list already holds every pending item, whatever its date.
         items={expectedDueSoon(budget.expected.items, budget.today, EXPECTED_DUE_SOON_DAYS)}

@@ -20,3 +20,6 @@ export const EXPECTED_DUE_SOON_DAYS = 7;
 
 /** Home asks to reconcile accounts whose last check against the bank is older than this (#63, SPEC §8.3). */
 export const RECONCILE_REMINDER_DAYS = 30;
+
+/** Home lists card purchases with at most this many installments left to bill (#64, SPEC §8.3). */
+export const INSTALLMENTS_ENDING_SOON_LEFT = 2;

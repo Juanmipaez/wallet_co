@@ -4,6 +4,7 @@ import { todayInTimeZone } from "@/lib/dates";
 import { monthOf, safeToSpend } from "@/lib/finance/budget";
 import { addDays } from "@/lib/finance/dates";
 import { formatMoney, minor } from "@/lib/finance/money";
+import { cycleOf, statementDateIn } from "@/lib/finance/statement";
 import { format } from "@/lib/i18n";
 
 import { createAccount, createCard } from "./helpers/accounts";
@@ -262,4 +263,58 @@ test("Home lists accounts not checked against the bank in 30 days and reconciles
   await page.waitForURL((url) => url.pathname === "/");
   await expect(page.getByTestId("net-worth")).toBeVisible();
   await expect(section).toHaveCount(0);
+});
+
+/** Quick-adds a `thousands`k expense in Mercado, then dates it `date` on `installments` from Activity. */
+async function cardPurchase(page: Page, thousands: string, date: string, installments: string) {
+  await quickExpense(page, [...thousands, q.keys.thousands]);
+  await page.goto("/activity");
+  await page
+    .getByRole("link", { name: /Mercado/ })
+    .filter({ hasText: cop(-Number(thousands) * 1000) })
+    .filter({ visible: true })
+    .click();
+  await page.getByLabel(t.form.date, { exact: true }).fill(date);
+  await page.getByLabel(t.form.installments, { exact: true }).selectOption(installments);
+  await page.getByRole("button", { name: t.form.save, exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/activity");
+}
+
+test("Home lists card purchases with 1–2 installments left and opens the card (#64)", async ({ page, request }) => {
+  const today = todayInTimeZone(new Date(), "America/Bogota");
+  // createCard: statement on the 20th. The last closed statement, and the
+  // 10th of the month 11 statements before it: billed through 11 DE 12.
+  const lastStatement = cycleOf(today, { statement_day: 20, due_day: 5 }).start;
+  const year = Number(lastStatement.slice(0, 4));
+  const month = Number(lastStatement.slice(5, 7));
+  const elevenBack = statementDateIn(month <= 11 ? year - 1 : year, ((month + 12 - 11 - 1) % 12) + 1, 10);
+  await signUpAndOnboard(page, request, `e2e-home-installments-${test.info().project.name}-${Date.now()}@example.test`);
+  // The only account, so quick-add records on it; opened before the purchases.
+  await createCard(page, "Visa cuotas", "0", addDays(elevenBack, -1));
+
+  const section = page.getByRole("region", { name: h.installmentsEnding.title });
+  const items = page.getByTestId("home-installment-ending");
+
+  // No purchases yet: nothing to show.
+  await page.goto("/");
+  await expect(page.getByTestId("net-worth")).toBeVisible();
+  await expect(section).toHaveCount(0);
+
+  // 120.000 on 12 installments, 11 billed; 20.000 on 2, bought today (00 DE 02, not started).
+  await cardPurchase(page, "120", elevenBack, "12");
+  await cardPurchase(page, "20", today, "2");
+
+  await page.goto("/");
+  await expect(items).toHaveCount(1);
+  const c = m.accountDetail.card.installments;
+  await expect(items.first()).toContainText("Mercado");
+  await expect(items.first()).toContainText("Visa cuotas");
+  await expect(items.first()).toContainText(format(c.progress, { billed: "11", count: "12" }));
+  // 120.000 − 11/12 of it.
+  await expect(items.first()).toContainText(format(c.remaining, { amount: cop(10_000) }));
+  await expect(section).not.toContainText(format(c.progress, { billed: "00", count: "02" }));
+
+  // It opens the card's page.
+  await items.first().getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Visa cuotas" })).toBeVisible();
 });
