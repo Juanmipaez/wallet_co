@@ -180,3 +180,42 @@ test("Home lists expected income due within 7 days, overdue first, and marks it 
   await receiveFromHome(page, "Bono soon");
   await expect(section).toHaveCount(0);
 });
+
+/** Assigns `amount` to Mercado for this month from Budget. */
+async function assignMercado(page: Page, amount: string) {
+  await page.goto("/budget");
+  const input = page.getByLabel(format(b.assignLabel, { category: "Mercado" }), { exact: true });
+  await input.fill(amount);
+  await input.press("Enter");
+  await expect(page.getByText(b.saving)).toBeHidden();
+}
+
+test("Home shows money left to assign, the same as Budget, and hides it at 0 or below (#62)", async ({
+  page,
+  request,
+}) => {
+  await signUpAndOnboard(page, request, `e2e-home-to-assign-${test.info().project.name}-${Date.now()}@example.test`);
+  await createAccount(page, "Caja", "COP", "1m");
+
+  const notice = page.getByTestId("home-to-assign");
+
+  // Nothing assigned: all 1.000.000 is left to assign, and it opens Budget.
+  await page.goto("/");
+  await expect(notice).toHaveText(format(h.toAssign.text, { amount: cop(1_000_000) }));
+  await notice.click();
+  await page.waitForURL((url) => url.pathname === "/budget");
+  await expect(page.getByTestId("to-assign")).toHaveText(cop(1_000_000));
+
+  // Everything assigned: To assign = 0, no notice.
+  await assignMercado(page, "1m");
+  await page.goto("/");
+  await expect(page.getByTestId("budget-bar")).toBeVisible();
+  await expect(notice).toHaveCount(0);
+
+  // Over-assigned: To assign < 0, still no notice.
+  await assignMercado(page, "1200k");
+  await expect(page.getByTestId("to-assign")).toHaveText(cop(-200_000));
+  await page.goto("/");
+  await expect(page.getByTestId("budget-bar")).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});

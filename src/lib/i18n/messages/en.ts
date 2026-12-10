@@ -576,6 +576,9 @@ export const en = {
       over: "{amount} over",
       nothingAssigned: "You haven't assigned money this month yet. Tap to plan.",
     },
+    toAssign: {
+      text: "You have {amount} left to assign",
+    },
     nextCard: {
       title: "Next card payment",
       all: "See all",

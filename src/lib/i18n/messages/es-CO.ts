@@ -575,6 +575,9 @@ export const esCO = {
       over: "Te pasaste {amount}",
       nothingAssigned: "Aún no has asignado dinero este mes. Toca para planear.",
     },
+    toAssign: {
+      text: "Tienes {amount} sin asignar",
+    },
     nextCard: {
       title: "Próximo pago de tarjeta",
       all: "Ver todas",
