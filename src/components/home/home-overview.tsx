@@ -7,6 +7,7 @@ import { BudgetBar } from "@/components/home/budget-bar";
 import { ExpectedIncomeDue } from "@/components/home/expected-income-due";
 import { NextCardPayment } from "@/components/home/next-card-payment";
 import { RecentTransactions } from "@/components/home/recent-transactions";
+import { ToAssignNotice } from "@/components/home/to-assign-notice";
 import { buttonVariants } from "@/components/ui/button";
 import { EXPECTED_DUE_SOON_DAYS } from "@/config/app";
 import { listAccounts } from "@/lib/db/accounts";
@@ -22,7 +23,7 @@ const RECENT_COUNT = 5;
 
 /**
  * The dashboard (#57, SPEC §8.3): net worth, safe to spend today, this month's
- * budget, the next card payment, expected income due soon (#61) and the
+ * budget, money left to assign (#62), the next card payment, expected income due soon (#61) and the
  * latest transactions. Reads the session: render inside <Suspense>.
  */
 export async function HomeOverview({ messages: m }: { messages: Messages }) {
@@ -65,6 +66,12 @@ export async function HomeOverview({ messages: m }: { messages: Messages }) {
         currency={budget.baseCurrency}
         locale={budget.locale}
         messages={m.home.budget}
+      />
+      <ToAssignNotice
+        toAssign={budget.summary.toAssign}
+        currency={budget.baseCurrency}
+        locale={budget.locale}
+        messages={m.home.toAssign}
       />
       <NextCardPayment coverage={coverage} messages={m.home.nextCard} budgetMessages={m.budget} />
       <ExpectedIncomeDue
