@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { reconcileReturnPath } from "@/lib/accounts/reconcile-due";
 import type { ActionResult } from "@/lib/action-result";
 import {
   parseAccountForm,
@@ -159,6 +160,8 @@ const reconcileInputSchema = z.object({ amount: z.string().max(40) });
 export async function reconcileAccount(
   accountId: string,
   input: z.input<typeof reconcileInputSchema>,
+  /** "home" when opened from Home (#63): saving goes back there. */
+  from?: string,
 ): Promise<ActionResult<never, ReconcileErrorKey>> {
   if (!z.uuid().safeParse(accountId).success) return { ok: false, error: "notFound" };
   const parsed = reconcileInputSchema.safeParse(input);
@@ -188,5 +191,6 @@ export async function reconcileAccount(
     return { ok: false, error: "generic" };
   }
 
-  redirect(`${ACCOUNTS_PATH}/${accountId}`);
+  revalidatePath("/");
+  redirect(reconcileReturnPath(accountId, from));
 }

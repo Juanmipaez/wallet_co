@@ -337,6 +337,7 @@ export const en = {
       confirm: "Confirm",
       saving: "Reconciling…",
       cancel: "Cancel",
+      backHome: "Home",
       errors: {
         invalidAmount: "Check the balance: for example 1.250.000 or 25k.",
         notFound: "We couldn't find that account.",
@@ -586,6 +587,11 @@ export const en = {
     expectedDue: {
       title: "Income coming up",
       all: "See all",
+    },
+    reconcileDue: {
+      title: "Accounts to reconcile",
+      reconciled: "Reconciled {days} days ago",
+      never: "Not reconciled for {days} days",
     },
     recent: {
       title: "Latest transactions",

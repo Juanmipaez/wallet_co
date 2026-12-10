@@ -337,6 +337,7 @@ export const esCO = {
       confirm: "Confirmar",
       saving: "Conciliando…",
       cancel: "Cancelar",
+      backHome: "Inicio",
       errors: {
         invalidAmount: "Revisa el saldo: por ejemplo 1.250.000 o 25k.",
         notFound: "No encontramos esa cuenta.",
@@ -585,6 +586,11 @@ export const esCO = {
     expectedDue: {
       title: "Ingresos por llegar",
       all: "Ver todos",
+    },
+    reconcileDue: {
+      title: "Cuentas por conciliar",
+      reconciled: "Conciliada hace {days} días",
+      never: "Sin conciliar desde hace {days} días",
     },
     recent: {
       title: "Últimos movimientos",
