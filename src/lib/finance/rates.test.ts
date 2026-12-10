@@ -120,4 +120,8 @@ describe("formatPercent", () => {
     expect(formatPercent(new D("0.0215853991"), "es-CO")).toBe("2,16%");
     expect(formatPercent(new D("0.12"), "es-CO")).toBe("12%");
   });
+
+  it("shows more decimals when asked, for a daily rate", () => {
+    expect(formatPercent(eaToDaily(new D("0.0935"), 365), "es-CO", 6)).toBe("0,024492%");
+  });
 });

@@ -35,29 +35,51 @@ export function savingsInterestKey(date: string): string {
   return `interest:${date}`;
 }
 
+/** One replayed day: how its interest was worked out (SPEC §6.2). */
+export type SavingsInterestDay = {
+  date: string;
+  /** The day's closing balance, without its own interest. */
+  balance: Minor;
+  /** The E.A. rate in effect that day. */
+  rateEa: D;
+  dayCount: DayCount;
+  /** i_d = (1 + E.A.)^(1/B) − 1. */
+  dailyRate: D;
+  /** balance × i_d, unrounded, in minor units (0 when the balance is ≤ 0). */
+  interest: D;
+  /** The rounding remainder carried from the days before (|carry| ≤ ½ minor unit). */
+  carryIn: D;
+  /** interest + carryIn: what gets rounded. */
+  owed: D;
+  /** owed rounded half-up: the posting's amount (0 = nothing posted). */
+  earned: Minor;
+  /** owed − earned, carried to the next day. */
+  carryOut: D;
+};
+
 /**
- * The interest postings still missing, from the day after the last posting
- * (or the first interest day) through `through`.
+ * Replays every day from the first interest day (the later of the opening
+ * date and the first rate) through `through`, and calls `visit` with each one.
  *
- * The first interest day is the later of the opening date and the first rate.
- * From there every day is replayed, so the carried remainder needs no stored
- * state: each day's interest is `balance × daily rate + carry`, rounded
- * half-up to the minor unit, and the carry is what rounding left (always
- * under half a minor unit). Days already posted count with the amount actually
- * posted, but carry only their own rounding remainder: a backdated change never
- * comes back as a lump of back-interest.
+ * Each day's interest is `balance × daily rate + carry`, rounded half-up to
+ * the minor unit, and the carry is what rounding left (always under half a
+ * minor unit), so it needs no stored state. A day already posted counts with
+ * the amount actually posted, but carries only its own rounding remainder: a
+ * backdated change never comes back as a lump of back-interest.
  *
- * Nothing is posted on a day with a balance ≤ 0, a 0 % rate, or an amount
- * that rounds to 0 (its interest stays in the carry).
+ * A day with a balance ≤ 0 or a 0 % rate earns nothing and keeps the carry.
  */
-export function dailySavingsInterest(input: SavingsInterestInput): InterestPosting[] {
+function replayDays(
+  input: SavingsInterestInput,
+  visit: (day: SavingsInterestDay, isNew: boolean) => void,
+): void {
   const firstRate = input.rates.reduce<string | null>(
     (first, period) => (first === null || period.effectiveFrom < first ? period.effectiveFrom : first),
     null,
   );
-  if (firstRate === null) return [];
+  if (firstRate === null) return;
   const start = firstRate > input.openingDate ? firstRate : input.openingDate;
-  if (input.through < start) return [];
+  if (input.through < start) return;
 
   const flowsByDay = sumByDay(input.flows);
   const postedByDay = sumByDay(input.posted);
@@ -75,7 +97,6 @@ export function dailySavingsInterest(input: SavingsInterestInput): InterestPosti
   let rateIndex = -1;
   let daily = new D(0);
 
-  const postings: InterestPosting[] = [];
   let carry = new D(0);
   for (const date of eachDay(start, input.through)) {
     balance += flowsByDay.get(date) ?? 0n;
@@ -85,23 +106,66 @@ export function dailySavingsInterest(input: SavingsInterestInput): InterestPosti
     while (rateIndex + 1 < sortedRates.length && sortedRates[rateIndex + 1]!.effectiveFrom <= date) rateIndex++;
     if (rateIndex !== before) daily = eaToDaily(sortedRates[rateIndex]!.rateEa, input.dayCount);
 
+    const carryIn = carry;
+    let interest = new D(0);
     let earned: Minor = minor(0n);
     if (balance > 0n && daily.greaterThan(0)) {
+      interest = minorAsDecimal(minor(balance)).times(daily);
       // > −0,5 because the interest is > 0 and the carry ≥ −0,5, so it never rounds below 0.
-      const owed = minorAsDecimal(minor(balance)).times(daily).plus(carry);
+      const owed = interest.plus(carry);
       earned = roundMinor(owed);
       carry = owed.minus(earned.toString());
     }
 
     const isNew = lastPosted === null || date > lastPosted;
-    if (isNew) {
-      if (earned > 0n) postings.push({ date, amount: earned, engineKey: savingsInterestKey(date) });
-      balance += earned;
-    } else {
-      balance += postedByDay.get(date) ?? 0n;
-    }
+    visit(
+      {
+        date,
+        balance: minor(balance),
+        rateEa: sortedRates[rateIndex]!.rateEa,
+        dayCount: input.dayCount,
+        dailyRate: daily,
+        interest,
+        carryIn,
+        owed: interest.plus(carryIn),
+        earned,
+        carryOut: carry,
+      },
+      isNew,
+    );
+    balance += isNew ? earned : (postedByDay.get(date) ?? 0n);
   }
+}
+
+/**
+ * The interest postings still missing, from the day after the last posting
+ * (or the first interest day) through `through` (see `replayDays`). Nothing
+ * is posted on a day with a balance ≤ 0, a 0 % rate, or an amount that rounds
+ * to 0 (its interest stays in the carry).
+ */
+export function dailySavingsInterest(input: SavingsInterestInput): InterestPosting[] {
+  const postings: InterestPosting[] = [];
+  replayDays(input, (day, isNew) => {
+    if (isNew && day.earned > 0n) postings.push({ date: day.date, amount: day.earned, engineKey: savingsInterestKey(day.date) });
+  });
   return postings;
+}
+
+/**
+ * How the interest of one day was worked out ("show the math", #42): the same
+ * replay the job runs, stopped at `date`. Null before the first interest day
+ * or without a rate. Pass every posting in `posted`, that day's included: the
+ * days before it count with what was actually posted, as they did for the job.
+ */
+export function savingsInterestDay(
+  input: Omit<SavingsInterestInput, "through">,
+  date: string,
+): SavingsInterestDay | null {
+  let found: SavingsInterestDay | null = null;
+  replayDays({ ...input, through: date }, (day) => {
+    if (day.date === date) found = day;
+  });
+  return found;
 }
 
 function sumByDay(amounts: readonly DayAmount[]): Map<string, bigint> {

@@ -125,28 +125,88 @@ export function installmentPrincipal(amount: Minor, installments: number, k: num
   );
 }
 
+/** One purchase's share of a cycle's interest ("show the math", #42). */
+export type CardInterestLine<P extends CardPurchase = CardPurchase> = {
+  purchase: P;
+  /** k in `k DE n`: 0 on the purchase's own statement. */
+  installment: number;
+  installments: number;
+  /** What the interest is charged on: the purchase (k = 0) or the principal not yet billed. */
+  principal: Minor;
+  rateEa: D;
+  /** i_d = (1 + E.A.)^(1/B) − 1. */
+  dailyRate: D;
+  days: number;
+  /** principal × i_d × days, unrounded, in minor units. */
+  interest: D;
+};
+
 /**
  * One purchase's interest in a cycle from its start through `asOf` (at most
- * the statement date), unrounded, in minor units.
+ * the statement date). Null when it bears none: 1 installment, no rate or 0 %,
+ * not billed by this cycle, already fully billed, or no days counted yet.
  */
-function purchaseInterest(purchase: CardPurchase, cycle: Cycle, settings: StatementSettings, asOf: string): D {
-  const zero = new D(0);
-  if (purchase.installments <= 1 || !purchase.rateEa || purchase.rateEa.isZero()) return zero;
+function purchaseInterestLine<P extends CardPurchase>(
+  purchase: P,
+  cycle: Cycle,
+  settings: StatementSettings,
+  asOf: string,
+): CardInterestLine<P> | null {
+  if (purchase.installments <= 1 || !purchase.rateEa || purchase.rateEa.isZero()) return null;
   const k = installmentNumber(purchase, cycle.statement, settings.statement_day);
-  if (k < 0 || k > purchase.installments) return zero;
+  if (k < 0 || k > purchase.installments) return null;
 
-  const daily = eaToDaily(purchase.rateEa, settings.interest_day_count);
+  const dailyRate = eaToDaily(purchase.rateEa, settings.interest_day_count);
+  let principal: Minor;
+  let days: number;
   if (k === 0) {
     // 00 DE n: from the purchase to the statement, even though nothing is billed yet.
-    if (purchase.date > asOf) return zero;
-    const days = daysBetween(purchase.date, asOf) + (settings.interest_count_inclusive ? 1 : 0);
-    return minorAsDecimal(purchase.amount).times(daily).times(days);
+    if (purchase.date > asOf) return null;
+    principal = purchase.amount;
+    days = daysBetween(purchase.date, asOf) + (settings.interest_count_inclusive ? 1 : 0);
+  } else {
+    // Installment k: the principal not billed before it, from the cycle start.
+    principal = minor(purchase.amount - principalBilledThrough(purchase.amount, purchase.installments, k - 1));
+    days = daysBetween(cycle.start, asOf);
   }
-  // Installment k: the principal not billed before it, from the cycle start.
-  const days = daysBetween(cycle.start, asOf);
-  if (days <= 0) return zero;
-  const remaining = minor(purchase.amount - principalBilledThrough(purchase.amount, purchase.installments, k - 1));
-  return minorAsDecimal(remaining).times(daily).times(days);
+  if (days <= 0) return null;
+  return {
+    purchase,
+    installment: k,
+    installments: purchase.installments,
+    principal,
+    rateEa: purchase.rateEa,
+    dailyRate,
+    days,
+    interest: minorAsDecimal(principal).times(dailyRate).times(days),
+  };
+}
+
+/** A cycle's interest, purchase by purchase, as the statement charges it. */
+export type CycleInterestBreakdown<P extends CardPurchase = CardPurchase> = {
+  /** The purchases that bear interest, in the order given. */
+  lines: CardInterestLine<P>[];
+  /** Σ line interest, unrounded. */
+  total: D;
+  /** The total rounded half-up once: the statement's interest. */
+  interest: Minor;
+};
+
+/**
+ * The interest a cycle has accrued through `asOf` (at most the statement
+ * date), purchase by purchase: Σ principal × daily rate × days, simple daily
+ * interest per purchase, rounded half-up once for the whole cycle.
+ */
+function breakdownThrough<P extends CardPurchase>(
+  purchases: readonly P[],
+  cycle: Cycle,
+  settings: StatementSettings,
+  asOf: string,
+): CycleInterestBreakdown<P> {
+  const until = asOf < cycle.statement ? asOf : cycle.statement;
+  const lines = purchases.flatMap((purchase) => purchaseInterestLine(purchase, cycle, settings, until) ?? []);
+  const total = lines.reduce((sum, line) => sum.plus(line.interest), new D(0));
+  return { lines, total, interest: roundMinor(total) };
 }
 
 /**
@@ -161,9 +221,7 @@ export function interestThrough(
   settings: StatementSettings,
   asOf: string,
 ): Minor {
-  const until = asOf < cycle.statement ? asOf : cycle.statement;
-  const total = purchases.reduce((sum, purchase) => sum.plus(purchaseInterest(purchase, cycle, settings, until)), new D(0));
-  return roundMinor(total);
+  return breakdownThrough(purchases, cycle, settings, asOf).interest;
 }
 
 /**
@@ -172,7 +230,16 @@ export function interestThrough(
  * Purchases at 1 installment, at 0 % or without a rate charge none.
  */
 export function cycleInterest(purchases: readonly CardPurchase[], cycle: Cycle, settings: StatementSettings): Minor {
-  return interestThrough(purchases, cycle, settings, cycle.statement);
+  return breakdownThrough(purchases, cycle, settings, cycle.statement).interest;
+}
+
+/** `cycleInterest` line by line ("show the math", #42): what each purchase adds. */
+export function cycleInterestBreakdown<P extends CardPurchase>(
+  purchases: readonly P[],
+  cycle: Cycle,
+  settings: StatementSettings,
+): CycleInterestBreakdown<P> {
+  return breakdownThrough(purchases, cycle, settings, cycle.statement);
 }
 
 /**

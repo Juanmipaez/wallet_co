@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appliesGmf, gmfFee, GMF_ELIGIBLE_TYPES, gmfCanApply } from "./gmf";
+import { appliesGmf, gmfBreakdown, gmfFee, GMF_ELIGIBLE_TYPES, gmfCanApply } from "./gmf";
 import { minor } from "./money";
 
 describe("gmfFee", () => {
@@ -66,5 +66,22 @@ describe("gmfCanApply", () => {
     expect(gmfCanApply("savings", "USD")).toBe(false);
     expect(gmfCanApply("credit_card", "COP")).toBe(false);
     expect(gmfCanApply("cash", "COP")).toBe(false);
+  });
+});
+
+describe("gmfBreakdown", () => {
+  it("shows 0,4 % of the outflow and the fee rounded up (SPEC §6.4)", () => {
+    // 1.234,01 COP → 0,004 × 123.401 = 493,604 → 494 minor.
+    const breakdown = gmfBreakdown(minor(-123_401n));
+    expect(breakdown.base).toBe(123_401n);
+    expect(breakdown.rate.toString()).toBe("0.004");
+    expect(breakdown.exact.toString()).toBe("493.604");
+    expect(breakdown.fee).toBe(-494n);
+  });
+
+  it("agrees with gmfFee", () => {
+    for (const amount of [1n, 999n, 1_000n, 10_000_000n, 1_234_500n]) {
+      expect(gmfBreakdown(minor(-amount)).fee).toBe(gmfFee(minor(-amount)));
+    }
   });
 });

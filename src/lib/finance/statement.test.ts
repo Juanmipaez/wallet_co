@@ -8,6 +8,7 @@ import {
   cardInterestKey,
   cardInterestPostings,
   cycleInterest,
+  cycleInterestBreakdown,
   cycleOf,
   installmentNumber,
   installmentPrincipal,
@@ -178,6 +179,41 @@ describe("cycleInterest", () => {
   it("ignores purchases after the statement", () => {
     const later: CardPurchase = { date: "2026-10-01", amount: cop(120000), installments: 12, rateEa: BBVA_RATE };
     expect(cycleInterest([later], cycleOf("2026-09-30", settings()), settings())).toBe(0n);
+  });
+});
+
+describe("cycleInterestBreakdown", () => {
+  const daily = new D("1.2921").pow(new D(1).div(365)).minus(1);
+
+  it("BBVA fixture: one line per purchase at 12 installments, 00 DE 12, adding up to 6.883,92", () => {
+    const cycle = cycleOf("2026-09-30", settings());
+    const breakdown = cycleInterestBreakdown(BBVA_STATEMENT, cycle, settings());
+    // The insurance charge (1 installment, 0 %) has no line.
+    expect(breakdown.lines).toHaveLength(17);
+    const first = breakdown.lines[0]!;
+    // Sep 4 → Sep 30, both counted: 27 days on 110.000.
+    expect(first).toMatchObject({ installment: 0, installments: 12, principal: cop(110000), days: 27 });
+    expect(first.purchase.date).toBe("2026-09-04");
+    expect(first.dailyRate.equals(daily)).toBe(true);
+    expect(first.interest.equals(daily.times(11_000_000).times(27))).toBe(true);
+    report("BBVA lines total (COP)", "6883.92", pesos(breakdown.interest));
+    expect(breakdown.total.toDecimalPlaces(0, D.ROUND_HALF_UP).toString()).toBe("688392");
+    expect(breakdown.interest).toBe(688_392n);
+    expect(breakdown.interest).toBe(cycleInterest(BBVA_STATEMENT, cycle, settings()));
+  });
+
+  it("shows installment k on the unbilled principal for the whole cycle", () => {
+    const purchase: CardPurchase = { date: "2026-09-04", amount: cop(120000), installments: 12, rateEa: BBVA_RATE };
+    const nov = cycleOf("2026-11-30", settings());
+    const [line] = cycleInterestBreakdown([purchase], nov, settings()).lines;
+    // 02 DE 12: 120.000 − 10.000 billed = 110.000, Oct 30 → Nov 30 = 31 days.
+    expect(line).toMatchObject({ installment: 2, principal: cop(110000), days: 31 });
+  });
+
+  it("has no lines and 0 interest when nothing bears interest", () => {
+    const breakdown = cycleInterestBreakdown([INSURANCE], cycleOf("2026-09-30", settings()), settings());
+    expect(breakdown.lines).toEqual([]);
+    expect(breakdown.interest).toBe(0n);
   });
 });
 

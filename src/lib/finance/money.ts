@@ -115,6 +115,22 @@ export function formatMoney(value: Minor, currency: string, locale: string): str
 }
 
 /**
+ * Formats an unrounded amount in minor units ("show the math", #42) with
+ * `extraDigits` (2) more decimals than the currency has: 48.983,2912 COP minor
+ * units → `$ 489,8329` (es-CO). Trailing zeros are dropped down to the
+ * currency's own decimals. Only for showing working; post with roundMinor.
+ */
+export function formatMoneyExact(value: D, currency: string, locale: string, extraDigits = 2): string {
+  const exponent = currencyExponent(currency);
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: exponent,
+    maximumFractionDigits: exponent + extraDigits,
+  }).format(value.div(new D(10).pow(exponent)).toFixed() as Intl.StringNumericLiteral);
+}
+
+/**
  * Formats minor units as text the user can edit and `parseAmount` reads back:
  * es-CO grouping, no symbol ("561.905", "1.234,56"). Same cents rule as formatMoney.
  */

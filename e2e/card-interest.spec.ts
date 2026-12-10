@@ -7,6 +7,7 @@ import { parseCardSettings } from "@/lib/finance/engine-settings";
 import { formatMoney, minor } from "@/lib/finance/money";
 import { eaToMv, formatPercent } from "@/lib/finance/rates";
 import { cycleInterest, cycleOf } from "@/lib/finance/statement";
+import { formatRateDate } from "@/lib/fx/notes";
 import { format } from "@/lib/i18n";
 
 import { runCron } from "./helpers/cron";
@@ -25,6 +26,11 @@ test.use({ storageState: { cookies: [], origins: [] } });
 /** The account page's balance. Earlier pages stay mounted but hidden, hence the filter. */
 function balance(page: Page, text: string) {
   return page.getByText(text, { exact: true }).filter({ visible: true }).and(page.locator("p"));
+}
+
+/** A "show the math" row (#42), found by its label. */
+function mathRow(page: Page, label: string) {
+  return page.locator("dl > div").filter({ visible: true }).filter({ has: page.getByText(label, { exact: true }) });
 }
 
 async function openAccount(page: Page, name: string) {
@@ -108,4 +114,13 @@ test("the nightly job posts a card statement's installment interest once (#39)",
   await openAccount(page, "Visa interés e2e");
   await expect(balance(page, expected)).toBeVisible();
   await expect(interestRows(page)).toHaveCount(1);
+
+  // Show the math (#42): the purchase's line and the statement's total.
+  const c = m.transactions.math.card;
+  await page.getByRole("link", { name: /Intereses y comisiones/ }).filter({ visible: true }).click();
+  await expect(page.getByRole("heading", { name: m.transactions.math.title })).toBeVisible();
+  const line = mathRow(page, `Mercado · ${formatRateDate(bought, today, "es-CO")} · ${format(c.installment, { k: "00", n: "12" })}`);
+  await expect(line).toContainText(`× ${6} días =`);
+  await expect(mathRow(page, c.rounded)).toContainText(formatMoney(minor(interest), "COP", "es-CO"));
+  await expect(page.getByRole("note")).toHaveCount(0);
 });

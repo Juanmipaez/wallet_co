@@ -23,6 +23,11 @@ function balance(page: Page, text: string) {
   return page.getByText(text, { exact: true }).filter({ visible: true }).and(page.locator("p"));
 }
 
+/** A "show the math" row (#42), found by its label. */
+function mathRow(page: Page, label: string) {
+  return page.locator("dl > div").filter({ visible: true }).filter({ has: page.getByText(label, { exact: true }) });
+}
+
 async function openAccount(page: Page, name: string) {
   await page.goto("/accounts");
   await page.getByRole("link", { name: new RegExp(name) }).click();
@@ -86,4 +91,18 @@ test("the nightly job posts daily interest once, however often it runs (#37)", a
   await openAccount(page, "Cajita interés e2e");
   await expect(balance(page, expected)).toBeVisible();
   await expect(page.getByText("Rendimientos", { exact: true }).filter({ visible: true })).toHaveCount(3);
+
+  // Show the math (#42): yesterday's row, the newest, on the balance with the two earlier days.
+  const s = m.transactions.math.savings;
+  await page.getByRole("link", { name: /Rendimientos/ }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { name: m.transactions.math.title })).toBeVisible();
+  const money = (value: bigint) => formatMoney(minor(value), "COP", "es-CO");
+  await expect(mathRow(page, s.balance)).toContainText(
+    money(200_000_000n + postings[0]!.amount + postings[1]!.amount),
+  );
+  await expect(mathRow(page, s.rate)).toContainText(format(s.rateValue, { ea: formatPercent(ea, "es-CO") }));
+  await expect(mathRow(page, s.dayCount)).toContainText(format(s.dayCountValue, { days: 365 }));
+  await expect(mathRow(page, s.earned)).toContainText(money(postings[2]!.amount));
+  // Worked out again from today's data, it's what was posted.
+  await expect(page.getByRole("note")).toHaveCount(0);
 });
