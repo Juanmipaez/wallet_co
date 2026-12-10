@@ -1,5 +1,6 @@
 import type { AccountType } from "./accounts";
-import { minor, type Minor } from "./money";
+import { D } from "./decimal";
+import { minor, minorAsDecimal, type Minor } from "./money";
 
 /**
  * GMF, "4×1000" (SPEC §6.4): Colombia's 0,4 % tax on money leaving a bank
@@ -25,6 +26,27 @@ export function gmfCanApply(type: AccountType, currency: string): boolean {
 export function gmfFee(amount: Minor): Minor {
   const absolute = amount < 0n ? -amount : amount;
   return minor(-((absolute * 4n + 999n) / 1000n));
+}
+
+/** How a GMF fee was worked out ("show the math", #42). */
+export type GmfBreakdown = {
+  /** |A|: the outflow, > 0. */
+  base: Minor;
+  /** 0,004. */
+  rate: D;
+  /** rate × base, unrounded, in minor units. */
+  exact: D;
+  /** −⌈exact⌉: the fee posted. */
+  fee: Minor;
+};
+
+export const GMF_RATE = "0.004";
+
+/** `gmfFee` step by step: the outflow, 0,4 %, the exact amount and the fee rounded up. */
+export function gmfBreakdown(amount: Minor): GmfBreakdown {
+  const base = minor(amount < 0n ? -amount : amount);
+  const rate = new D(GMF_RATE);
+  return { base, rate, exact: minorAsDecimal(base).times(rate), fee: gmfFee(amount) };
 }
 
 export type GmfInput = {

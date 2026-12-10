@@ -4,7 +4,12 @@ import { eachDay } from "./dates";
 import { D } from "./decimal";
 import { minor } from "./money";
 import { eaToDaily, type RatePeriod } from "./rates";
-import { dailySavingsInterest, savingsInterestKey, type SavingsInterestInput } from "./savings";
+import {
+  dailySavingsInterest,
+  savingsInterestDay,
+  savingsInterestKey,
+  type SavingsInterestInput,
+} from "./savings";
 
 /** 2.000.000 COP at 9,35 % E.A. from 2026-11-01 (SPEC §6.2 fixture). */
 function input(overrides: Partial<SavingsInterestInput> = {}): SavingsInterestInput {
@@ -181,5 +186,73 @@ describe("dailySavingsInterest", () => {
   it("is deterministic: the same input gives the same keys and amounts", () => {
     const run = () => dailySavingsInterest(input({ through: "2026-11-30" }));
     expect(run()).toEqual(run());
+  });
+});
+
+describe("savingsInterestDay", () => {
+  const daily = eaToDaily(new D("0.0935"), 365);
+
+  it("shows day 1 of the SPEC §6.2 fixture: 200.000.000 × i_d = 48.983,29 → 48.983", () => {
+    const day = savingsInterestDay(input(), "2026-11-01");
+    expect(day).not.toBeNull();
+    expect(day!.balance).toBe(200_000_000n);
+    expect(day!.rateEa.toString()).toBe("0.0935");
+    expect(day!.dayCount).toBe(365);
+    expect(day!.dailyRate.equals(daily)).toBe(true);
+    expect(day!.interest.toDecimalPlaces(4).toString()).toBe("48983.2912");
+    expect(day!.carryIn.isZero()).toBe(true);
+    expect(day!.earned).toBe(48_983n);
+    expect(day!.carryOut.toDecimalPlaces(4).toString()).toBe("0.2912");
+  });
+
+  it("shows day 2 with day 1's interest in the balance and its carry", () => {
+    // 48.995,2879 + 0,2912 = 48.995,5791 → 48.996, carry −0,4209
+    const day = savingsInterestDay(input(), "2026-11-02")!;
+    expect(day.balance).toBe(200_048_983n);
+    expect(day.carryIn.toDecimalPlaces(4).toString()).toBe("0.2912");
+    expect(day.owed.toDecimalPlaces(4).toString()).toBe("48995.5791");
+    expect(day.earned).toBe(48_996n);
+    expect(day.carryOut.toDecimalPlaces(4).toString()).toBe("-0.4209");
+  });
+
+  it("gives the same day whether the earlier days are posted or not", () => {
+    const posted = dailySavingsInterest(input({ through: "2026-11-05" })).map(({ date, amount }) => ({ date, amount }));
+    expect(savingsInterestDay(input({ posted }), "2026-11-05")).toEqual(savingsInterestDay(input(), "2026-11-05"));
+  });
+
+  it("explains every posting: earned is the posted amount, day by day", () => {
+    const rates: RatePeriod[] = [
+      { rateEa: new D("0.0935"), effectiveFrom: "2026-11-01" },
+      { rateEa: new D("0.0825"), effectiveFrom: "2026-11-16" },
+    ];
+    const flows = [
+      { date: "2026-11-07", amount: minor(-50_000_000n) },
+      { date: "2026-11-20", amount: minor(30_000_000n) },
+    ];
+    const postings = dailySavingsInterest(input({ rates, flows, through: "2026-11-30" }));
+    const posted = postings.map(({ date, amount }) => ({ date, amount }));
+    for (const posting of postings) {
+      const day = savingsInterestDay(input({ rates, flows, posted }), posting.date)!;
+      expect([posting.date, day.earned]).toEqual([posting.date, posting.amount]);
+    }
+    // Day 16 uses the new rate.
+    expect(savingsInterestDay(input({ rates, flows, posted }), "2026-11-16")!.rateEa.toString()).toBe("0.0825");
+  });
+
+  it("counts the day's own flows in its balance", () => {
+    const flows = [{ date: "2026-11-01", amount: minor(-50_000_000n) }];
+    expect(savingsInterestDay(input({ flows }), "2026-11-01")!.balance).toBe(150_000_000n);
+  });
+
+  it("earns nothing on a balance ≤ 0 and keeps the carry", () => {
+    const day = savingsInterestDay(input({ openingBalance: minor(0n) }), "2026-11-01")!;
+    expect(day.interest.isZero()).toBe(true);
+    expect(day.earned).toBe(0n);
+    expect(day.carryOut.isZero()).toBe(true);
+  });
+
+  it("is null before the first interest day or without a rate", () => {
+    expect(savingsInterestDay(input(), "2026-10-31")).toBeNull();
+    expect(savingsInterestDay(input({ rates: [] }), "2026-11-01")).toBeNull();
   });
 });

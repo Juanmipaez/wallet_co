@@ -65,10 +65,13 @@ export function parsePercent(input: string): D | null {
   return new D(text.replace(",", ".")).div(100);
 }
 
-/** A fraction as a percentage for display: 0.0935 → "9,35%" (es-CO), at most 2 decimals. */
-export function formatPercent(rate: D, locale: string): string {
+/**
+ * A fraction as a percentage for display: 0.0935 → "9,35%" (es-CO), at most
+ * `maxDecimals` decimals (2 by default; a daily rate needs more: "0,024492%").
+ */
+export function formatPercent(rate: D, locale: string, maxDecimals = 2): string {
   return new Intl.NumberFormat(locale, {
     style: "percent",
-    maximumFractionDigits: 2,
+    maximumFractionDigits: maxDecimals,
   }).format(rate.toString() as Intl.StringNumericLiteral);
 }

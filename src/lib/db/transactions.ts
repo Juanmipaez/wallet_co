@@ -32,6 +32,8 @@ export type Transaction = {
   labels: Label[];
   /** The linked GMF fee (4×1000, SPEC §6.4), shown under its outflow; null if none. */
   gmfFee: Minor | null;
+  /** The fee row's id, to open its math (#42); null if none. */
+  gmfFeeId: string | null;
   /**
    * A card expense's installments (#38). null for anything else, and for card
    * expenses recorded before #38, which count as 1 installment.
@@ -48,7 +50,7 @@ const COLUMNS = `
   category:categories (id, name, icon, color),
   counterpart:transfer_counterpart (account_id, amount_minor, account:accounts (name, currency)),
   labels (id, name, color),
-  gmf:gmf_fee (amount_minor),
+  gmf:gmf_fee (id, amount_minor),
   card_purchase:card_purchases (installments, is_international)
 `;
 
@@ -73,7 +75,7 @@ type TransactionRow = {
     account: { name: string; currency: string } | null;
   } | null;
   labels: Label[];
-  gmf: { amount_minor: number | string } | null;
+  gmf: { id: string; amount_minor: number | string } | null;
   card_purchase: { installments: number; is_international: boolean } | null;
 };
 
@@ -104,6 +106,7 @@ function toTransaction(row: TransactionRow): Transaction {
       : null,
     labels: row.labels,
     gmfFee: row.gmf ? toMinor(row.gmf.amount_minor) : null,
+    gmfFeeId: row.gmf?.id ?? null,
     cardPurchase: row.card_purchase
       ? {
           installments: row.card_purchase.installments,

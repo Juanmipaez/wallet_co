@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { formatMoney, minor } from "@/lib/finance/money";
+import { D } from "@/lib/finance/decimal";
+import { formatMoney, formatMoneyExact, minor } from "@/lib/finance/money";
 import { format } from "@/lib/i18n";
 
 import { m } from "./helpers/messages";
@@ -31,6 +32,11 @@ function balance(page: Page, pesos: number) {
     .getByText(cop(pesos), { exact: true })
     .filter({ visible: true })
     .and(page.locator("p"));
+}
+
+/** A "show the math" row (#42), found by its label. */
+function mathRow(page: Page, label: string) {
+  return page.locator("dl > div").filter({ visible: true }).filter({ has: page.getByText(label, { exact: true }) });
 }
 
 async function openAccount(page: Page, name: string) {
@@ -73,6 +79,17 @@ test("an account that charges the 4×1000 adds the fee to each expense (#36)", a
   await expect(rows).toContainText(
     format(m.transactions.gmfFee, { amount: cop(-400) }),
   );
+
+  // Show the math (#42): from the expense to its fee, and back.
+  const g = m.transactions.math.gmf;
+  await rows.click();
+  await page.getByRole("link", { name: format(g.link, { amount: cop(-400) }) }).click();
+  await expect(page.getByRole("heading", { name: m.transactions.math.title })).toBeVisible();
+  await expect(mathRow(page, g.outflow)).toContainText(cop(100_000));
+  await expect(mathRow(page, g.exact)).toContainText(formatMoneyExact(new D(40_000), "COP", "es-CO"));
+  await expect(mathRow(page, g.fee)).toContainText(cop(-400));
+  await page.getByRole("link", { name: g.openOutflow }).click();
+  await expect(page.getByRole("heading", { name: m.transactions.form.editTitle })).toBeVisible();
 
   // Marked exempt: new expenses pay nothing, the old fee stays.
   await openAccount(page, "Ahorros GMF");

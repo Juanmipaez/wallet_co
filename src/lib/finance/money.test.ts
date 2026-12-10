@@ -8,6 +8,7 @@ import {
   minorToDecimal,
   formatAmountInput,
   formatMoney,
+  formatMoneyExact,
   minor,
   parseAmount,
   roundMinor,
@@ -68,6 +69,18 @@ describe("parseAmount (es-CO input)", () => {
     ["10000000000000", "COP"], // over the 1e13 sanity limit
   ] as const)("rejects %j (%s)", (input, currency) => {
     expect(parseAmount(input, currency)).toBeNull();
+  });
+});
+
+describe("formatMoneyExact", () => {
+  it("shows unrounded minor units with 2 more decimals (SPEC §6.2 day 1)", () => {
+    expect(plain(formatMoneyExact(new D("48983.29124"), "COP", "es-CO"))).toBe("$ 489,8329");
+  });
+
+  it("keeps at least the currency's decimals and drops trailing zeros beyond them", () => {
+    expect(plain(formatMoneyExact(new D("49360"), "COP", "es-CO"))).toBe("$ 493,60");
+    expect(plain(formatMoneyExact(new D("49360.4"), "COP", "es-CO"))).toBe("$ 493,604");
+    expect(plain(formatMoneyExact(new D("-1250"), "USD", "en"))).toBe("-$12.50");
   });
 });
 

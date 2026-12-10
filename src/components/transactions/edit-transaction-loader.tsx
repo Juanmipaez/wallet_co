@@ -1,26 +1,30 @@
 import { BackLink } from "@/components/shell/back-link";
+import Link from "next/link";
+
 import { DeleteTransactionButton } from "@/components/transactions/delete-transaction-button";
+import { EngineMath } from "@/components/transactions/engine-math";
 import { TransactionForm } from "@/components/transactions/transaction-form";
 import { categorySelectOptions } from "@/lib/categories/options";
 import { listAccounts } from "@/lib/db/accounts";
 import { todayInTimeZone } from "@/lib/dates";
 import { listCategories } from "@/lib/db/categories";
+import { getEngineMath } from "@/lib/db/engine-math";
 import { getRateRowsOn } from "@/lib/db/fx";
 import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { getTransaction } from "@/lib/db/transactions";
 import { parseCardSettings } from "@/lib/finance/engine-settings";
-import { formatAmountInput, minor } from "@/lib/finance/money";
+import { formatAmountInput, formatMoney, minor } from "@/lib/finance/money";
 import { entryFromAmount } from "@/lib/finance/transactions";
-import type { Messages } from "@/lib/i18n";
+import { format, type Messages } from "@/lib/i18n";
 import { sortByName } from "@/lib/labels/sort";
 import { installmentDefaults } from "@/lib/transactions/installments";
 import { safeReturnPath } from "@/lib/transactions/schemas";
 
 /**
  * Edit form for one transaction, plus delete. `?from=` is where the user came
- * from (Activity or an account page). Engine rows are read-only; reconcile
- * adjustments can only be deleted.
+ * from (Activity or an account page). Engine rows are read-only and show how
+ * they were worked out (#42); reconcile adjustments can only be deleted.
  * Render inside <Suspense>.
  */
 export async function EditTransactionLoader({
@@ -48,7 +52,11 @@ export async function EditTransactionLoader({
     <div className="flex flex-col gap-1">
       <BackLink href={returnTo} label={m.form.back} />
       <h2 className="font-heading text-xl font-semibold tracking-tight">
-        {tx?.transfer ? m.form.editTransferTitle : m.form.editTitle}
+        {tx?.source === "engine"
+          ? m.math.title
+          : tx?.transfer
+            ? m.form.editTransferTitle
+            : m.form.editTitle}
       </h2>
     </div>
   );
@@ -63,10 +71,22 @@ export async function EditTransactionLoader({
   }
 
   if (tx.source === "engine") {
+    const math = await getEngineMath(tx.id);
     return (
       <div className="flex flex-col gap-6 py-6">
         {header}
-        <p className="py-16 text-center text-sm text-muted-foreground">{m.form.engineHint}</p>
+        {math ? (
+          <EngineMath
+            math={math}
+            date={tx.date}
+            today={todayInTimeZone(new Date(), prefs.timezone)}
+            locale={prefs.locale}
+            returnTo={returnTo}
+            messages={m}
+          />
+        ) : (
+          <p className="py-16 text-center text-sm text-muted-foreground">{m.math.readOnly}</p>
+        )}
       </div>
     );
   }
@@ -162,6 +182,14 @@ export async function EditTransactionLoader({
           isInternational: tx.cardPurchase?.isInternational ?? false,
         }}
       />
+      {tx.gmfFeeId !== null && tx.gmfFee !== null ? (
+        <Link
+          href={`/activity/${tx.gmfFeeId}/edit?from=${encodeURIComponent(returnTo)}`}
+          className="flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          {format(m.math.gmf.link, { amount: formatMoney(tx.gmfFee, tx.account.currency, prefs.locale) })}
+        </Link>
+      ) : null}
       <div className="border-t border-border pt-6">
         <DeleteTransactionButton
           transactionId={tx.id}
