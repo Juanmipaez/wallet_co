@@ -98,6 +98,10 @@ Later: recurring payments, statement import, Apple Pay shortcut, bill splitting,
 - [Architecture decision records](docs/adr/)
 - [Git workflow](docs/GIT_WORKFLOW.md)
 
+## How it's built
+
+I build wallet_co with Claude Code as a coding assistant. I write the product spec and the architecture decisions ([SPEC](docs/SPEC.md), [ADRs](docs/adr/)), set the rules it follows ([`CLAUDE.md`](CLAUDE.md), [`.claude/rules/`](.claude/rules/)), and review, test and commit every change through pull requests.
+
 ## License
 
 All rights reserved for now. A license will be chosen before the first public release.
