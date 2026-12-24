@@ -126,6 +126,10 @@ supabase config push
 
 Sign-in emails go through Gmail SMTP ([ADR 0006](adr/0006-gmail-smtp-for-auth-email.md)). Before the first `config push`, copy `supabase/.env.example` to `supabase/.env` and fill in `SUPABASE_AUTH_SMTP_USER` (your Gmail address) and `SUPABASE_AUTH_SMTP_PASS` (a Google app password: Google Account → Security → 2-Step Verification → App passwords).
 
+## README screenshots
+
+`pnpm screenshots` (with `supabase start` running) signs up a demo user with made-up data through the real UI, then saves Home, quick-add, a card's page and Budget at 375 px, in light and dark, to `docs/screenshots/`. The script is `e2e/screenshots.ts`, with its own config (`playwright.screenshots.config.ts`), so `pnpm test:e2e` doesn't touch the images. Recapture after a visible UI change and commit the PNGs.
+
 ## App icon
 
 All icons come from `public/icons/icon.svg` (and `icon-maskable.svg`, the same art scaled into Android's safe zone). After editing them, regenerate:

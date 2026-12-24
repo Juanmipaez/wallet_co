@@ -353,7 +353,7 @@ skip_nonce_check = false
 # If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
 email_optional = false
 
-# Google sign-in. Keys come from supabase/.env (git-ignored); see README.
+# Google sign-in. Keys come from supabase/.env (git-ignored); see docs/DEVELOPMENT.md.
 [auth.external.google]
 enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
@@ -472,7 +472,14 @@ pass = "env(SUPABASE_AUTH_SMTP_PASS)"
 admin_email = "env(SUPABASE_AUTH_SMTP_USER)"
 sender_name = "wallet_co"
 
-# Google stays off in production until its OAuth client exists (see README).
+# Sign-in codes per hour across all users. The default (2, from the local
+# section above) would lock visitors out of the live site. Gmail allows about
+# 500 emails a day, so 30 an hour leaves room for a busy hour without risking
+# the daily cap.
+[remotes.production.auth.rate_limit]
+email_sent = 30
+
+# Google stays off in production until its OAuth client exists (see docs/DEVELOPMENT.md).
 [remotes.production.auth.external.google]
 enabled = false
 

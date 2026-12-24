@@ -1,6 +1,6 @@
 # 0010. The nightly engine job replays each account's history
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 
 ## Context

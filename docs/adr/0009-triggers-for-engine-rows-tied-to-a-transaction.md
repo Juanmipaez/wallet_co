@@ -1,6 +1,6 @@
 # 0009. Database triggers for engine rows tied to one user transaction
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 
 ## Context

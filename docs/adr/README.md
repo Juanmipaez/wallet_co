@@ -10,11 +10,11 @@ Short documents that record an important technical decision, why it was made, an
 | [0004](0004-explicit-grants-and-tested-rls.md) | Explicit table grants and pgTAP-tested RLS | Accepted |
 | [0005](0005-email-code-sign-in.md) | Email one-time code instead of magic link | Accepted |
 | [0006](0006-gmail-smtp-for-auth-email.md) | Gmail SMTP for sign-in emails | Accepted |
-| [0007](0007-db-functions-for-multi-row-writes.md) | Postgres functions for writes that must touch several rows at once | Proposed |
-| [0008](0008-fx-rate-sources-and-daily-fetch.md) | Exchange-rate sources (TRM + ECB) and the daily fetch job | Proposed |
-| [0009](0009-triggers-for-engine-rows-tied-to-a-transaction.md) | Database triggers for engine rows tied to one user transaction | Proposed |
-| [0010](0010-nightly-engine-job-replays-history.md) | The nightly engine job replays each account's history | Proposed |
-| [0011](0011-security-definer-for-reconcile.md) | `reconcile_account` runs as `security definer` | Proposed |
+| [0007](0007-db-functions-for-multi-row-writes.md) | Postgres functions for writes that must touch several rows at once | Accepted |
+| [0008](0008-fx-rate-sources-and-daily-fetch.md) | Exchange-rate sources (TRM + ECB) and the daily fetch job | Accepted |
+| [0009](0009-triggers-for-engine-rows-tied-to-a-transaction.md) | Database triggers for engine rows tied to one user transaction | Accepted |
+| [0010](0010-nightly-engine-job-replays-history.md) | The nightly engine job replays each account's history | Accepted |
+| [0011](0011-security-definer-for-reconcile.md) | `reconcile_account` runs as `security definer` | Accepted |
 
 ## Template
 

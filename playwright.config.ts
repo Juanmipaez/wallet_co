@@ -5,7 +5,7 @@ import { AUTH_FILE } from "./e2e/helpers/paths";
 const BASE_URL = "http://localhost:3000";
 
 /** A 375 px touch phone (CLAUDE.md: design mobile-first at 375 px). */
-const PHONE = {
+export const PHONE = {
   browserName: "chromium",
   viewport: { width: 375, height: 812 },
   deviceScaleFactor: 2,
