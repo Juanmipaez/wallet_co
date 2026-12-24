@@ -12,6 +12,15 @@ Most budgeting apps treat every account as a plain number. wallet_co models how 
 
 Every once in a while you type in the real balance from your bank. wallet_co shows the difference, and you can see the math behind every automatic transaction.
 
+<p align="center">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png"><img src="docs/screenshots/home-light.png" width="200" alt="Home: net worth, safe to spend today, this month's budget and the next card payment"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/quick-add-dark.png"><img src="docs/screenshots/quick-add-light.png" width="200" alt="Quick-add: a 45.000 expense in Restaurantes on the Visa card, with the number pad"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img src="docs/screenshots/card-light.png" width="200" alt="Credit card page: last statement, current cycle with interest so far, and a purchase at 00 DE 12"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/budget-dark.png"><img src="docs/screenshots/budget-light.png" width="200" alt="Budget: safe to spend, money left to assign and a card payment marked as covered"></picture>
+</p>
+
+<p align="center"><sub>Home · Quick-add · Credit card · Budget. Made-up demo data, captured with <code>pnpm screenshots</code>.</sub></p>
+
 ## Features
 
 - **Quick-add in 3 taps:** amount → category → save.
@@ -57,6 +66,7 @@ Google sign-in, running the nightly jobs locally and trying the app on an iPhone
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | Checks that must pass before a PR |
 | `pnpm test:db` | Database and RLS tests (needs `supabase start`) |
 | `pnpm test:e2e` | End-to-end tests in Chromium at 375 px (needs `supabase start`) |
+| `pnpm screenshots` | Recapture the README screenshots (needs `supabase start`) |
 | `supabase migration new <name>` | Create a migration |
 | `supabase db reset` | Rebuild the local DB from migrations + seed |
 | `pnpm db:types` | Regenerate `src/lib/db/types.ts` after a migration |

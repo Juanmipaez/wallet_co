@@ -1,6 +1,6 @@
 # 0007. Postgres functions for writes that must touch several rows at once
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-25
 
 ## Context

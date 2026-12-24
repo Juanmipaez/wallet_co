@@ -1,6 +1,6 @@
 # 0011. `reconcile_account` runs as `security definer`
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 
 ## Context
