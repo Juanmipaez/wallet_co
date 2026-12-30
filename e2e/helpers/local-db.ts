@@ -45,8 +45,8 @@ async function sessionOf(page: Page): Promise<{ accessToken: string; userId: str
 
 /**
  * Sets the signed-in user's `profiles.locale`, as that user (RLS and the
- * column grant allow it). Until the language picker exists (#73), this is
- * the only way to switch it.
+ * column grant allow it). A shortcut for tests about other screens: the
+ * picker itself (#73) is tested through the UI in language.spec.ts.
  */
 export async function setProfileLocale(page: Page, locale: Locale): Promise<void> {
   const { accessToken, userId } = await sessionOf(page);

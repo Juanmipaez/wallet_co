@@ -33,6 +33,13 @@ session, so it can't be known in the static shell. The six system categories
   `DocumentLang`, since the root layout can't read the session.
 - **Before sign-in** (login, auth callbacks) and on the welcome step the
   locale is `es-CO`. There is no profile choice yet; #73 adds it.
+  *Update (#73):* login and the auth callbacks stay `es-CO`. The welcome
+  step starts from the browser's `Accept-Language`, read in its Suspense
+  loader. It sends the client only the `welcome` section of both catalogs
+  (a few strings), so the picker switches the screen with no round trip,
+  and the choice is saved to `profiles.locale`. Settings › Idioma writes
+  the same column and calls `refresh()`, which re-renders the whole tree,
+  shell included.
 - **System categories:** names stay user data, as stored. A system row whose
   name is still its default in any catalog shows the user's locale's name
   (`categoryDisplayName`, applied in the DB mappers). A renamed one shows as

@@ -5,6 +5,11 @@ export const en = {
   app: {
     description: "Your personal finances: accounts, cards and budget, just like your bank.",
   },
+  /** Each language's name in that language: identical in every catalog (#73). */
+  languages: {
+    "es-CO": "Español",
+    en: "English",
+  },
   nav: {
     label: "Main navigation",
     home: "Home",
@@ -22,6 +27,12 @@ export const en = {
     labelsHint: "Rename, recolor or delete your labels",
     legal: "Privacy and terms",
     legalHint: "How we handle your data and the rules of use",
+    language: {
+      title: "Language",
+      errors: {
+        generic: "We couldn't change the language. Please try again.",
+      },
+    },
     deleteAccount: {
       title: "Delete account",
       hint: "Erase your account and all your data",
@@ -73,6 +84,7 @@ export const en = {
     subtitle: "Two quick details and we're ready.",
     nameLabel: "What's your name?",
     namePlaceholder: "Your name",
+    languageLabel: "Language",
     currencyLabel: "Main currency",
     currencyHint: "Your net worth and budget are shown in this currency.",
     currencies: {
