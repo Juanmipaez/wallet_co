@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AccountRates } from "@/components/accounts/account-rates";
 import { AccountTypeIcon } from "@/components/accounts/account-type-icon";
 import { CardInstallments } from "@/components/accounts/card-installments";
+import { CardLeakAlerts } from "@/components/accounts/card-leak-alerts";
 import { CardStatement } from "@/components/accounts/card-statement";
 import { BackLink } from "@/components/shell/back-link";
 import { TransactionDayList } from "@/components/transactions/transaction-day-list";
@@ -11,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { todayInTimeZone } from "@/lib/dates";
 import { listAccountRates } from "@/lib/db/account-rates";
 import { getAccount } from "@/lib/db/accounts";
+import { cardPaysInFull } from "@/lib/db/card-leak";
 import { listCardPurchases } from "@/lib/db/card-purchases";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { listTransactions } from "@/lib/db/transactions";
@@ -19,6 +21,7 @@ import {
   parseCardSettings,
   parseInterestSettings,
 } from "@/lib/finance/engine-settings";
+import { leakAlerts } from "@/lib/finance/leak";
 import { formatMoney } from "@/lib/finance/money";
 import { cycleOf } from "@/lib/finance/statement";
 import { formatRateDate } from "@/lib/fx/notes";
@@ -58,11 +61,13 @@ export async function AccountDetail({
     (engineKind === "interest" && parseInterestSettings(account.engineSettings).interest_enabled);
 
   const today = todayInTimeZone(new Date(), prefs.timezone);
-  const [{ transactions, hasMore }, rates, purchases] = await Promise.all([
+  const [{ transactions, hasMore }, rates, purchases, paysInFull] = await Promise.all([
     listTransactions({ accountId: account.id }),
     showRates ? listAccountRates(account.id) : Promise.resolve([]),
     card ? listCardPurchases(account.id, today) : Promise.resolve([]),
+    card ? cardPaysInFull(account, card, today) : Promise.resolve(false),
   ]);
+  const leaks = card ? leakAlerts(purchases, card, today, paysInFull) : [];
   const negative = account.balance < 0n;
   const returnTo = `/accounts/${account.id}`;
   // The balance is the app's simulation; this says how fresh the last check against the bank is.
@@ -158,6 +163,16 @@ export async function AccountDetail({
             currency={account.currency}
             locale={prefs.locale}
             messages={m.card}
+          />
+          <CardLeakAlerts
+            accountId={account.id}
+            alerts={leaks}
+            presetCode={account.presetCode}
+            today={today}
+            currency={account.currency}
+            locale={prefs.locale}
+            messages={m.card.leak}
+            noCategory={m.card.installments.noCategory}
           />
           <CardInstallments
             purchases={purchases}

@@ -514,6 +514,18 @@ export const en = {
         remaining: "{amount} left",
         noCategory: "Purchase",
       },
+      leak: {
+        title: "Interest you can avoid",
+        why: "You pay the card in full every month: at 1 installment you'd pay no interest.",
+        message:
+          "This purchase on {count} installments will cost ≈ {amount} in interest. Switch it to 1 installment in your bank's app.",
+        /** By institution preset code (#74); a card without a preset shows none. */
+        hints: {
+          bbva: "In the BBVA app: card → Cambio de plazo de una compra puntual.",
+        },
+        dismissLabel: "Dismiss the alert for {purchase}",
+        error: "Couldn't dismiss it. Try again.",
+      },
     },
   },
   quickAdd: {

@@ -185,3 +185,28 @@ export async function reconcileAccount(
   revalidatePath("/");
   redirect(reconcileReturnPath(accountId, from));
 }
+
+/**
+ * Dismisses the interest-leak alert of one card purchase (#75, SPEC §6.3).
+ * RLS: only the user's own purchases; another's (or a missing one) is notFound.
+ */
+export async function dismissLeakAlert(
+  accountId: string,
+  transactionId: string,
+): Promise<ActionResult<null, "notFound" | "generic">> {
+  if (!z.uuid().safeParse(accountId).success || !z.uuid().safeParse(transactionId).success) {
+    return { ok: false, error: "notFound" };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("card_purchases")
+    .update({ leak_dismissed_at: new Date().toISOString() })
+    .eq("transaction_id", transactionId)
+    .select("transaction_id");
+  if (error) return { ok: false, error: "generic" };
+  if (data.length === 0) return { ok: false, error: "notFound" };
+
+  revalidatePath(`${ACCOUNTS_PATH}/${accountId}`);
+  return { ok: true, data: null };
+}

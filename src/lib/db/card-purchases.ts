@@ -15,6 +15,8 @@ export type CardPurchaseRow = CardPurchase & {
   id: string;
   note: string | null;
   category: { name: string; icon: string | null; color: string | null } | null;
+  /** The user dismissed its interest-leak alert (#75). */
+  leakDismissed: boolean;
 };
 
 type Row = {
@@ -23,7 +25,7 @@ type Row = {
   amount_minor: string;
   note: string | null;
   category: { name: string; system_key: string | null; icon: string | null; color: string | null } | null;
-  card_purchase: { installments: number; rate_ea_at_purchase: string | null } | null;
+  card_purchase: { installments: number; rate_ea_at_purchase: string | null; leak_dismissed_at: string | null } | null;
 };
 
 /** The API returns at most this many rows per request (max_rows in supabase/config.toml). */
@@ -49,7 +51,7 @@ export const listCardPurchases = cache(async (accountId: string, today: string):
       .select(
         `id, date, amount_minor::text, note,
          category:categories (name, system_key, icon, color),
-         card_purchase:card_purchases (installments, rate_ea_at_purchase::text)`,
+         card_purchase:card_purchases (installments, rate_ea_at_purchase::text, leak_dismissed_at)`,
       )
       .eq("account_id", accountId)
       .eq("kind", "expense")
@@ -73,6 +75,7 @@ export const listCardPurchases = cache(async (accountId: string, today: string):
     installments: row.card_purchase?.installments ?? 1,
     rateEa: row.card_purchase?.rate_ea_at_purchase ? new D(row.card_purchase.rate_ea_at_purchase) : null,
     note: row.note,
+    leakDismissed: row.card_purchase?.leak_dismissed_at != null,
     category: row.category
       ? {
           name: categoryDisplayName(row.category.name, row.category.system_key, locale),

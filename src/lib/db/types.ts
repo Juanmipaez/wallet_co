@@ -99,14 +99,14 @@ isOneToOne: false
                   ]
                 },"card_purchases": {
                   Row: {
-                    "created_at": string,"installments": number,"is_international": boolean,"rate_ea_at_purchase": number | null,"transaction_id": string,"updated_at": string,"user_id": string
+                    "created_at": string,"installments": number,"is_international": boolean,"leak_dismissed_at": string | null,"rate_ea_at_purchase": number | null,"transaction_id": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"installments": number,"is_international"?: boolean,"rate_ea_at_purchase"?: number | null,"transaction_id": string,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"installments": number,"is_international"?: boolean,"leak_dismissed_at"?: string | null,"rate_ea_at_purchase"?: number | null,"transaction_id": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"installments"?: number,"is_international"?: boolean,"rate_ea_at_purchase"?: number | null,"transaction_id"?: string,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"installments"?: number,"is_international"?: boolean,"leak_dismissed_at"?: string | null,"rate_ea_at_purchase"?: number | null,"transaction_id"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

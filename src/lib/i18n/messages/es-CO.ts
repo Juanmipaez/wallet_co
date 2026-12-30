@@ -515,6 +515,18 @@ export const esCO = {
         remaining: "Faltan {amount}",
         noCategory: "Compra",
       },
+      leak: {
+        title: "Intereses que puedes evitar",
+        why: "Pagas el total de la tarjeta cada mes: a 1 cuota no pagarías intereses.",
+        message:
+          "Esta compra a {count} cuotas te costará ≈ {amount} en intereses. Pásala a 1 cuota en la app de tu banco.",
+        /** By institution preset code (#74); a card without a preset shows none. */
+        hints: {
+          bbva: "En la app de BBVA: tarjeta → Cambio de plazo de una compra puntual.",
+        },
+        dismissLabel: "Descartar el aviso de {purchase}",
+        error: "No se pudo descartar. Intenta de nuevo.",
+      },
     },
   },
   quickAdd: {
