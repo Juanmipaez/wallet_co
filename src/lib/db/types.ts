@@ -195,6 +195,20 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"invite_codes": {
+                  Row: {
+                    "code": string,"created_at": string,"expires_at": string | null,"max_uses": number,"uses": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"expires_at"?: string | null,"max_uses"?: number,"uses"?: number
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"expires_at"?: string | null,"max_uses"?: number,"uses"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"labels": {
                   Row: {
                     "color": string | null,"created_at": string,"id": string,"name": string,"updated_at": string,"user_id": string
@@ -386,6 +400,9 @@ isOneToOne: false
                            },
 "reconcile_account":
 { Args: { "account_id": string,"balance_minor": number }; Returns: number
+                           },
+"redeem_invite_code":
+{ Args: { "code": string }; Returns: string
                            },
 "seed_default_categories":
 { Args: { "p_user_id": string }; Returns: undefined

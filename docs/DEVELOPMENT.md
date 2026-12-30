@@ -27,6 +27,7 @@ The last two are only needed to run the nightly jobs locally. Local Supabase Stu
 ## Signing in locally
 
 - **Email:** enter any address on `/login`. The 6-digit code (and a fallback link) arrives in the local inbox at http://127.0.0.1:54324. No real email is sent.
+- **Invite code:** a new account is asked for one on the welcome screen. Use `WALLET-DEV` (from `supabase/seed.sql`; run `supabase db reset` if it's missing).
 - **Google** (optional): needs your own OAuth client.
   1. In [Google Cloud Console](https://console.cloud.google.com), create a project, then go to **Google Auth Platform**: set up branding (app name, support email), choose audience **External**, and add yourself as a test user.
   2. **Clients → Create client → Web application**:
@@ -125,6 +126,39 @@ supabase config push
 ```
 
 Sign-in emails go through Gmail SMTP ([ADR 0006](adr/0006-gmail-smtp-for-auth-email.md)). Before the first `config push`, copy `supabase/.env.example` to `supabase/.env` and fill in `SUPABASE_AUTH_SMTP_USER` (your Gmail address) and `SUPABASE_AUTH_SMTP_PASS` (a Google app password: Google Account → Security → 2-Step Verification → App passwords).
+
+### Invite codes
+
+New accounts need an invite code on the welcome screen ([ADR 0012](adr/0012-invite-gate-in-app-metadata.md)); users from before #76 are never asked. There's no admin UI: create and check codes in Supabase → **SQL Editor** (it runs as `postgres`, which can read the table; users can't). Codes are uppercase letters, digits and dashes, 4–32 characters. Keep a random part of at least 8 characters so they can't be guessed.
+
+```sql
+-- A personal code (one use). Send the returned code to one person.
+insert into public.invite_codes (code)
+values ('AMIGO-' || upper(encode(extensions.gen_random_bytes(4), 'hex')))
+returning code;
+
+-- A shared code: 5 uses, valid for 30 days.
+insert into public.invite_codes (code, max_uses, expires_at)
+values ('FAMILIA-' || upper(encode(extensions.gen_random_bytes(4), 'hex')), 5, now() + interval '30 days')
+returning code;
+
+-- Stop a code from working.
+update public.invite_codes set expires_at = now() where code = 'AMIGO-XXXXXXXX';
+
+-- Codes and how often each was used; who used which.
+select code, uses, max_uses, expires_at, created_at from public.invite_codes order by created_at desc;
+select p.invite_code_used, u.email, u.created_at
+from public.profiles p join auth.users u on u.id = p.user_id
+where p.invite_code_used is not null
+order by u.created_at desc;
+
+-- Accounts that never finished the welcome step (e.g. strangers who signed up
+-- before invite codes). Delete any you don't recognize in Authentication → Users.
+select id, email, created_at, last_sign_in_at
+from auth.users
+where coalesce((raw_user_meta_data ->> 'onboarded')::boolean, false) = false
+order by created_at;
+```
 
 ## README screenshots
 

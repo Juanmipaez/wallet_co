@@ -10,7 +10,20 @@ describe("onboardingSchema", () => {
       name: "Ana",
       currency: "COP",
       timezone: "America/Bogota",
+      inviteCode: "",
     });
+  });
+
+  it("trims and uppercases the invite code", () => {
+    expect(onboardingSchema.parse({ ...valid, inviteCode: "  wallet-dev " }).inviteCode).toBe(
+      "WALLET-DEV",
+    );
+  });
+
+  it("rejects an invite code longer than 32 characters", () => {
+    expect(onboardingSchema.safeParse({ ...valid, inviteCode: "X".repeat(33) }).success).toBe(
+      false,
+    );
   });
 
   it.each(["", "   ", "x".repeat(51)])("rejects the name %j", (name) => {

@@ -1,7 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { isOnboardedFromClaims, resolveRouteAccess } from "@/lib/auth/routes";
+import {
+  isInviteRequiredFromClaims,
+  isOnboardedFromClaims,
+  resolveRouteAccess,
+} from "@/lib/auth/routes";
 import { getSupabaseEnv } from "@/lib/db/env";
 import type { Database } from "@/lib/db/types";
 
@@ -44,7 +48,11 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname,
     request.nextUrl.search,
     claims
-      ? { isSignedIn: true, isOnboarded: isOnboardedFromClaims(claims) }
+      ? {
+          isSignedIn: true,
+          isOnboarded: isOnboardedFromClaims(claims),
+          isInviteRequired: isInviteRequiredFromClaims(claims),
+        }
       : { isSignedIn: false },
   );
   if (access.action === "allow") return response;
