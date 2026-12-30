@@ -87,7 +87,7 @@ Env vars, manual migrations and auth settings: [`docs/DEVELOPMENT.md` › Deploy
 | M1 — Ledger | Accounts, categories, labels, transactions, quick-add, transfers, FX | ✅ Done |
 | M2 — Engines | Savings interest, card engine, GMF, nightly job, reconcile | ✅ Done |
 | M3 — Budget | Budget months, expected income, safe to spend, card coverage, dashboard | ✅ Done |
-| M4 — Polish | i18n, language choice, bank presets, interest-leak alert, invite codes, privacy page, account deletion, PWA polish | 🔨 In progress |
+| M4 — Polish | i18n, language choice, bank presets, interest-leak alert, privacy page, account deletion, PWA polish | 🔨 In progress |
 
 Later: recurring payments, statement import, Apple Pay shortcut, bill splitting, bank sync. Details in [SPEC §3.2](docs/SPEC.md#32-explicitly-out-of-v1-roadmap).
 

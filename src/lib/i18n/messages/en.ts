@@ -54,9 +54,6 @@ export const en = {
   welcome: {
     title: "Welcome to {app}",
     subtitle: "Two quick details and we're ready.",
-    codeLabel: "Invite code",
-    codePlaceholder: "e.g. FRIENDS-7KQ2",
-    codeHint: "The person who invited you has it.",
     nameLabel: "What's your name?",
     namePlaceholder: "Your name",
     currencyLabel: "Main currency",
@@ -70,9 +67,6 @@ export const en = {
     saving: "Saving…",
     errors: {
       invalidName: "Enter your name (50 characters max).",
-      invalidCode: "That code doesn't exist. Check it and try again.",
-      codeExpired: "That code has expired. Ask the person who invited you for a new one.",
-      codeUsedUp: "That code has already been used. Ask the person who invited you for a new one.",
       generic: "We couldn't save. Try again.",
     },
   },

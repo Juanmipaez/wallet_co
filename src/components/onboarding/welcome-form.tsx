@@ -8,26 +8,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SUPPORTED_CURRENCIES, type Currency } from "@/config/app";
 import type { Messages } from "@/lib/i18n";
-import { INVITE_CODE_MAX_LENGTH, NAME_MAX_LENGTH } from "@/lib/profile/schemas";
-
-const CODE_ERRORS: ReadonlySet<WelcomeErrorKey> = new Set([
-  "invalidCode",
-  "codeExpired",
-  "codeUsedUp",
-]);
+import { NAME_MAX_LENGTH } from "@/lib/profile/schemas";
 
 export function WelcomeForm({
   messages: m,
   defaultName,
   defaultCurrency,
-  needsInviteCode,
 }: {
   messages: Messages["welcome"];
   defaultName: string;
   defaultCurrency: Currency;
-  needsInviteCode: boolean;
 }) {
-  const [inviteCode, setInviteCode] = useState("");
   const [name, setName] = useState(defaultName);
   const [currency, setCurrency] = useState<Currency>(defaultCurrency);
   const [error, setError] = useState<WelcomeErrorKey | null>(null);
@@ -40,7 +31,6 @@ export function WelcomeForm({
       const result = await completeOnboarding({
         name,
         currency,
-        inviteCode,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
       if (!result.ok) setError(result.error);
@@ -48,7 +38,6 @@ export function WelcomeForm({
   }
 
   const errorText = error ? m.errors[error] : null;
-  const codeMissing = needsInviteCode && inviteCode.trim() === "";
 
   return (
     <form
@@ -59,31 +48,6 @@ export function WelcomeForm({
         submit();
       }}
     >
-      {needsInviteCode ? (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="invite-code">{m.codeLabel}</Label>
-          <Input
-            id="invite-code"
-            autoComplete="off"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder={m.codePlaceholder}
-            maxLength={INVITE_CODE_MAX_LENGTH}
-            value={inviteCode}
-            onChange={(event) => setInviteCode(event.target.value)}
-            className="h-11 text-base uppercase placeholder:normal-case"
-            aria-invalid={error !== null && CODE_ERRORS.has(error)}
-            aria-describedby={errorText ? "invite-code-hint welcome-error" : "invite-code-hint"}
-            autoFocus
-            required
-          />
-          <p id="invite-code-hint" className="text-xs text-muted-foreground">
-            {m.codeHint}
-          </p>
-        </div>
-      ) : null}
-
       <div className="flex flex-col gap-2">
         <Label htmlFor="name">{m.nameLabel}</Label>
         <Input
@@ -97,7 +61,7 @@ export function WelcomeForm({
           className="h-11 text-base"
           aria-invalid={error === "invalidName"}
           aria-describedby={errorText ? "welcome-error" : undefined}
-          autoFocus={!needsInviteCode}
+          autoFocus
           required
         />
       </div>
@@ -135,7 +99,7 @@ export function WelcomeForm({
       <Button
         type="submit"
         className="h-11 w-full"
-        disabled={isPending || name.trim() === "" || codeMissing}
+        disabled={isPending || name.trim() === ""}
       >
         {isPending ? m.saving : m.submit}
       </Button>
