@@ -26,3 +26,21 @@ export function format(
     key in values ? String(values[key]) : match,
   );
 }
+
+/**
+ * Like `format`, but values can be anything (e.g. React links): returns the
+ * template split into text and values, so a translated sentence can contain
+ * a link. Unknown placeholders stay as text.
+ */
+export function formatParts<T>(
+  template: string,
+  values: Record<string, T>,
+): (string | T)[] {
+  return template
+    .split(/(\{\w+\})/)
+    .filter((part) => part !== "")
+    .map((part) => {
+      const key = /^\{(\w+)\}$/.exec(part)?.[1];
+      return key !== undefined && Object.hasOwn(values, key) ? (values[key] as T) : part;
+    });
+}

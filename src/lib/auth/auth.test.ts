@@ -107,6 +107,14 @@ describe("resolveRouteAccess", () => {
     });
   });
 
+  it("lets everyone open the privacy policy and terms, in both languages", () => {
+    for (const session of [SIGNED_OUT, NEW_USER, ONBOARDED]) {
+      for (const path of ["/privacy", "/privacy/en", "/terms", "/terms/en"]) {
+        expect(resolveRouteAccess(path, "", session)).toEqual({ action: "allow" });
+      }
+    }
+  });
+
   it("doesn't let signed-out users open /welcome", () => {
     expect(resolveRouteAccess("/welcome", "", SIGNED_OUT)).toEqual({
       action: "redirect",
@@ -117,6 +125,8 @@ describe("resolveRouteAccess", () => {
   it("doesn't treat look-alike paths as public", () => {
     expect(resolveRouteAccess("/login-help", "", SIGNED_OUT).action).toBe("redirect");
     expect(resolveRouteAccess("/authors", "", SIGNED_OUT).action).toBe("redirect");
+    expect(resolveRouteAccess("/privacy-settings", "", SIGNED_OUT).action).toBe("redirect");
+    expect(resolveRouteAccess("/termsx", "", SIGNED_OUT).action).toBe("redirect");
   });
 
   it("sends new users to /welcome from anywhere in the app", () => {

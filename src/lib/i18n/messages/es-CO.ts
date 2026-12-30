@@ -1,3 +1,5 @@
+import { legalEsCO } from "@/lib/i18n/messages/legal/es-CO";
+
 // Default locale. Every other catalog must have exactly these keys (see ../index.ts).
 export const esCO = {
   app: {
@@ -21,6 +23,8 @@ export const esCO = {
     categoriesHint: "Agrega, renombra o borra tus categorías",
     labels: "Etiquetas",
     labelsHint: "Renombra, cambia el color o borra tus etiquetas",
+    legal: "Privacidad y términos",
+    legalHint: "Cómo tratamos tus datos y las reglas de uso",
   },
   login: {
     title: "Entra a {app}",
@@ -652,4 +656,5 @@ export const esCO = {
       empty: "Aún no tienes movimientos. Toca + para anotar el primero.",
     },
   },
+  legal: legalEsCO,
 } as const;

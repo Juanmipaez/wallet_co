@@ -40,7 +40,7 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 | Dashboard | Net worth (base currency), accounts by group, budget summary, upcoming card due dates. |
 | PWA | Manifest, icons, standalone display, dark mode, iOS safe areas. iOS splash screens (one startup image per device size) in M4. |
 | i18n | UI strings in `es-CO` (default) and `en`. Number/date formatting by locale. |
-| Legal | Privacy policy + terms page (Ley 1581 de 2012). Account deletion that wipes all user data. |
+| Legal | Privacy policy + terms page (Ley 1581 de 2012). Account deletion that wipes all user data. *As built (#77):* `/privacy` and `/terms` (Spanish, binding) and `/privacy/en`, `/terms/en` (English translation), public to everyone (§10); linked from login ("Al continuar aceptas…", the consent Ley 1581 asks for before collecting data) and Settings. |
 
 ### 3.2 Explicitly out of v1 (roadmap)
 
@@ -498,6 +498,7 @@ Per month $m$, all values in base currency:
 - Account deletion deletes all rows (cascade) and the auth user.
 - No third-party analytics with financial data. Error reporting must scrub amounts and notes.
 - Privacy policy in Spanish referencing Ley 1581 de 2012 (habeas data).
+  - *As built (#77):* the proxy lets everyone, signed in or not, open `/privacy`, `/terms` and their `/en` versions (`isPublicPage` in `src/lib/auth/routes.ts`). The text lives in `src/lib/i18n/messages/legal/`. It names `wallet_co` as the responsible party, with no personal details. Requests go by replying to the sign-in code email, which comes from the owner's Gmail (ADR 0006), so no address is written in the repo. It lists the processors and where their servers are: Supabase (us-east-1), Vercel (US) and Gmail SMTP (sign-in codes). Because those servers are in the US, it also covers the international transfer. It states the Ley 1581 deadlines: 10 business days for queries, 15 for claims. Until #78 ships, account deletion is requested the same way.
 
 ## 11. Glossary (Colombian finance terms)
 

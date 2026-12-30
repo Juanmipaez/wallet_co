@@ -1,5 +1,17 @@
 export const LOGIN_PATH = "/login";
 export const WELCOME_PATH = "/welcome";
+export const PRIVACY_PATH = "/privacy";
+export const TERMS_PATH = "/terms";
+
+/**
+ * Legal pages (#77): readable by anyone, signed in or not, so people can
+ * read them before signing up.
+ */
+function isPublicPage(pathname: string): boolean {
+  return [PRIVACY_PATH, TERMS_PATH].some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+}
 
 /** Auth handlers (OAuth callback, email-link confirm): always reachable. */
 function isAuthHandler(pathname: string): boolean {
@@ -24,6 +36,7 @@ export type RouteAccess =
 
 /**
  * Decides what the proxy does with a request:
+ * - auth handlers, cron routes and the legal pages → always allowed
  * - signed out → /login (remembering where they were going)
  * - signed in, not onboarded → /welcome
  * - signed in and onboarded → skip /login and /welcome
@@ -33,7 +46,9 @@ export function resolveRouteAccess(
   search: string,
   session: SessionState,
 ): RouteAccess {
-  if (isAuthHandler(pathname) || isCronRoute(pathname)) return { action: "allow" };
+  if (isAuthHandler(pathname) || isCronRoute(pathname) || isPublicPage(pathname)) {
+    return { action: "allow" };
+  }
 
   if (!session.isSignedIn) {
     if (pathname === LOGIN_PATH) return { action: "allow" };

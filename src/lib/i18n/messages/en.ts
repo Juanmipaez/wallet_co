@@ -1,4 +1,5 @@
 import type { Messages } from "@/lib/i18n";
+import { legalEn } from "@/lib/i18n/messages/legal/en";
 
 export const en = {
   app: {
@@ -22,6 +23,8 @@ export const en = {
     categoriesHint: "Add, rename or delete your categories",
     labels: "Labels",
     labelsHint: "Rename, recolor or delete your labels",
+    legal: "Privacy and terms",
+    legalHint: "How we handle your data and the rules of use",
   },
   login: {
     title: "Sign in to {app}",
@@ -653,4 +656,5 @@ export const en = {
       empty: "No transactions yet. Tap + to add the first one.",
     },
   },
+  legal: legalEn,
 } satisfies Messages;

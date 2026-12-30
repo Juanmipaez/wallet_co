@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { format, getMessages, isLocale } from "@/lib/i18n";
+import { format, formatParts, getMessages, isLocale } from "@/lib/i18n";
 import { en } from "@/lib/i18n/messages/en";
 import { esCO } from "@/lib/i18n/messages/es-CO";
 
@@ -39,6 +39,31 @@ describe("format", () => {
   });
 });
 
+describe("formatParts", () => {
+  const link = (label: string) => ({ link: label });
+
+  it("splits the template around the values", () => {
+    expect(
+      formatParts("Aceptas los {terms} y la {privacy}.", {
+        terms: link("Términos"),
+        privacy: link("Política"),
+      }),
+    ).toEqual(["Aceptas los ", { link: "Términos" }, " y la ", { link: "Política" }, "."]);
+  });
+
+  it("handles values at the edges and repeated placeholders", () => {
+    expect(formatParts("{a}-{a}", { a: 1 })).toEqual([1, "-", 1]);
+  });
+
+  it("leaves unknown placeholders as text", () => {
+    expect(formatParts("Hola {name}", {})).toEqual(["Hola ", "{name}"]);
+  });
+
+  it("returns plain text untouched", () => {
+    expect(formatParts("Sin enlaces", {})).toEqual(["Sin enlaces"]);
+  });
+});
+
 describe("catalogs", () => {
   const keysOf = (obj: object, prefix = ""): string[] =>
     Object.entries(obj).flatMap(([key, value]) =>
@@ -49,6 +74,18 @@ describe("catalogs", () => {
 
   it("en has exactly the same keys as es-CO", () => {
     expect(keysOf(en).sort()).toEqual(keysOf(esCO).sort());
+  });
+
+  it("uses only the placeholders the legal pages fill in", () => {
+    // LegalText fills {app}, {privacy} and {terms}; anything else would show as raw text.
+    const strings = (value: unknown): string[] =>
+      typeof value === "string"
+        ? [value]
+        : Object.values(value as object).flatMap((v: unknown) => strings(v));
+    for (const catalog of [esCO, en]) {
+      const used = strings(catalog.legal).flatMap((text) => text.match(/\{\w+\}/g) ?? []);
+      expect(new Set(used)).toEqual(new Set(["{app}", "{privacy}", "{terms}"]));
+    }
   });
 
   it("has no empty strings", () => {
