@@ -106,7 +106,7 @@ export const legalEn = {
           "You can see and correct almost all your data right in the app. For anything else, reply from your account's email to the email with your sign-in code and tell us what you need.",
           "Queries (for example, what data we hold): we answer within 10 business days at most. If we need more time we'll tell you why, and answer within 5 more business days at most.",
           "Claims (correct, delete or revoke your authorization): we answer within 15 business days at most. If we need more time we'll tell you why, and answer within 8 more business days at most.",
-          "Deleting your account permanently removes your profile and all your financial data. Until you can do it from Settings, ask for it by replying to that same email.",
+          "Deleting your account permanently removes your profile and all your financial data. You can do it yourself in Settings › Delete account, or ask for it by replying to that same email.",
           "If you're not satisfied with our answer, you can go to the SIC.",
         ],
       },
@@ -168,7 +168,7 @@ export const legalEn = {
       {
         title: "Closing your account",
         body: [
-          "You can stop using {app} and ask us to delete your account whenever you want. We may suspend an account that breaks these terms. If we ever shut the service down, we'll give you reasonable notice.",
+          "You can stop using {app} and delete your account whenever you want, from Settings. We may suspend an account that breaks these terms. If we ever shut the service down, we'll give you reasonable notice.",
         ],
       },
       {

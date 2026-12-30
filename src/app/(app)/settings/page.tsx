@@ -2,6 +2,7 @@ import { HashIcon, ShieldCheckIcon, TagsIcon } from "lucide-react";
 import { Suspense } from "react";
 
 import { AccountSection } from "@/components/settings/account-section";
+import { DeleteAccountSection } from "@/components/settings/delete-account-section";
 import { SettingsLink } from "@/components/settings/settings-link";
 import { DEFAULT_LOCALE } from "@/config/app";
 import { PRIVACY_PATH } from "@/lib/auth/routes";
@@ -26,6 +27,7 @@ export default function SettingsPage() {
         <AccountSection messages={m} />
       </Suspense>
       <SettingsLink href={PRIVACY_PATH} icon={ShieldCheckIcon} title={m.legal} hint={m.legalHint} />
+      <DeleteAccountSection messages={m.deleteAccount} />
     </div>
   );
 }

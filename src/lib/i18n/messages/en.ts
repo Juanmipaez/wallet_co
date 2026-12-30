@@ -25,10 +25,27 @@ export const en = {
     labelsHint: "Rename, recolor or delete your labels",
     legal: "Privacy and terms",
     legalHint: "How we handle your data and the rules of use",
+    deleteAccount: {
+      title: "Delete account",
+      hint: "Erase your account and all your data",
+      warningTitle: "This can't be undone",
+      warning:
+        "Your profile, accounts, transactions, budgets, expected income, categories and labels are erased for good. Nothing changes at your bank.",
+      confirmLabel: "Type {word} to confirm",
+      confirmWord: "DELETE",
+      confirm: "Delete my account",
+      deleting: "Deleting…",
+      cancel: "Cancel",
+      errors: {
+        mismatch: "Type {word} to confirm.",
+        generic: "We couldn't delete your account. Please try again.",
+      },
+    },
   },
   login: {
     title: "Sign in to {app}",
     subtitle: "Your finances, just like your bank.",
+    accountDeleted: "Your account and all your data were deleted.",
     google: "Continue with Google",
     or: "or",
     emailLabel: "Email",

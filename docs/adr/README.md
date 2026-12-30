@@ -17,6 +17,7 @@ Short documents that record an important technical decision, why it was made, an
 | [0011](0011-security-definer-for-reconcile.md) | `reconcile_account` runs as `security definer` | Accepted |
 | [0012](0012-invite-gate-in-app-metadata.md) | Invite gate: a flag in `app_metadata`, cleared by a `security definer` function | Superseded by 0013 |
 | [0013](0013-open-sign-ups.md) | Open sign-ups: invite gate removed | Accepted |
+| [0014](0014-account-deletion-via-security-definer.md) | Account deletion through a `security definer` function, not the service-role key | Accepted |
 
 ## Template
 

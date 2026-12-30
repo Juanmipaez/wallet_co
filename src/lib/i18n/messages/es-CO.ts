@@ -25,10 +25,27 @@ export const esCO = {
     labelsHint: "Renombra, cambia el color o borra tus etiquetas",
     legal: "Privacidad y términos",
     legalHint: "Cómo tratamos tus datos y las reglas de uso",
+    deleteAccount: {
+      title: "Eliminar cuenta",
+      hint: "Borra tu cuenta y todos tus datos",
+      warningTitle: "Esto no se puede deshacer",
+      warning:
+        "Se borran para siempre tu perfil, tus cuentas, movimientos, presupuestos, ingresos esperados, categorías y etiquetas. Tus productos en el banco no cambian.",
+      confirmLabel: "Escribe {word} para confirmar",
+      confirmWord: "ELIMINAR",
+      confirm: "Eliminar mi cuenta",
+      deleting: "Eliminando…",
+      cancel: "Cancelar",
+      errors: {
+        mismatch: "Escribe {word} para confirmar.",
+        generic: "No pudimos eliminar tu cuenta. Intenta de nuevo.",
+      },
+    },
   },
   login: {
     title: "Entra a {app}",
     subtitle: "Tus finanzas, como en tu banco.",
+    accountDeleted: "Eliminamos tu cuenta y todos tus datos.",
     google: "Continuar con Google",
     or: "o",
     emailLabel: "Correo electrónico",
