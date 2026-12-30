@@ -140,4 +140,14 @@ rsvg-convert -w 512 -h 512 public/icons/icon.svg -o public/icons/icon-512.png
 rsvg-convert -w 512 -h 512 public/icons/icon-maskable.svg -o public/icons/icon-maskable-512.png
 rsvg-convert -w 180 -h 180 public/icons/icon.svg -o src/app/apple-icon.png
 cp public/icons/icon.svg src/app/icon.svg
+pnpm splash   # iOS splash screens, below
 ```
+
+### iOS splash screens
+
+When the installed app opens on an iPhone, iOS shows a startup image (`apple-touch-startup-image`) until the first paint (#80). iOS only uses an image whose media query matches the screen exactly, so there is one per iPhone screen size, in light and dark: the app background with the icon glyph centered (its white stroke turns dark on the light one).
+
+- The sizes are `SPLASH_DEVICES` in `src/lib/pwa/splash-screens.ts`: every iPhone that runs iOS 26. When Apple ships a new screen size, add a row there.
+- `pnpm splash` renders them from `public/icons/icon.svg` into `public/splash/` with `rsvg-convert`. Rerun it after editing the icon or the device list, and commit the PNGs. A unit test fails if a listed image is missing or the wrong size.
+- `src/app/layout.tsx` links them through `metadata.appleWebApp.startupImage`.
+- iOS copies the splash when the app is added to the Home Screen. To see a change on a phone, remove the app and add it again from Safari.
