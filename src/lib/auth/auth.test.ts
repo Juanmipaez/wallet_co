@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { loginErrorFromCode, parseLoginErrorParam } from "@/lib/auth/errors";
-import { isOnboardedFromClaims, resolveRouteAccess } from "@/lib/auth/routes";
+import {
+  isInviteRequiredFromClaims,
+  isOnboardedFromClaims,
+  resolveRouteAccess,
+} from "@/lib/auth/routes";
 import { codeSchema, emailSchema, safeRedirectPath } from "@/lib/auth/schemas";
 
 describe("emailSchema", () => {
@@ -71,8 +75,16 @@ describe("parseLoginErrorParam", () => {
 });
 
 const SIGNED_OUT = { isSignedIn: false } as const;
-const NEW_USER = { isSignedIn: true, isOnboarded: false } as const;
-const ONBOARDED = { isSignedIn: true, isOnboarded: true } as const;
+const NEW_USER = { isSignedIn: true, isOnboarded: false, isInviteRequired: true } as const;
+const ONBOARDED = { isSignedIn: true, isOnboarded: true, isInviteRequired: false } as const;
+/** Set onboarded in user_metadata (user-writable) without redeeming a code. */
+const ONBOARDED_NO_INVITE = { isSignedIn: true, isOnboarded: true, isInviteRequired: true } as const;
+/** Redeemed the code, but saving the rest of the welcome step failed. */
+const INVITED_NOT_ONBOARDED = {
+  isSignedIn: true,
+  isOnboarded: false,
+  isInviteRequired: false,
+} as const;
 
 describe("resolveRouteAccess", () => {
   it("sends signed-out users to /login and remembers the destination", () => {
@@ -148,6 +160,28 @@ describe("resolveRouteAccess", () => {
     expect(resolveRouteAccess("/", "", ONBOARDED)).toEqual({ action: "allow" });
     expect(resolveRouteAccess("/accounts", "", ONBOARDED)).toEqual({ action: "allow" });
   });
+
+  it("keeps users who still need an invite code on /welcome, even if onboarded", () => {
+    for (const path of ["/", "/accounts", "/login"]) {
+      expect(resolveRouteAccess(path, "", ONBOARDED_NO_INVITE)).toEqual({
+        action: "redirect",
+        to: "/welcome",
+      });
+    }
+    expect(resolveRouteAccess("/welcome", "", ONBOARDED_NO_INVITE)).toEqual({
+      action: "allow",
+    });
+  });
+
+  it("keeps invited users who haven't finished the welcome step on /welcome", () => {
+    expect(resolveRouteAccess("/", "", INVITED_NOT_ONBOARDED)).toEqual({
+      action: "redirect",
+      to: "/welcome",
+    });
+    expect(resolveRouteAccess("/welcome", "", INVITED_NOT_ONBOARDED)).toEqual({
+      action: "allow",
+    });
+  });
 });
 
 describe("isOnboardedFromClaims", () => {
@@ -157,5 +191,20 @@ describe("isOnboardedFromClaims", () => {
     expect(isOnboardedFromClaims({ user_metadata: {} })).toBe(false);
     expect(isOnboardedFromClaims({ user_metadata: null })).toBe(false);
     expect(isOnboardedFromClaims({})).toBe(false);
+  });
+});
+
+describe("isInviteRequiredFromClaims", () => {
+  it("is true only when app_metadata.invite_required is exactly true", () => {
+    expect(isInviteRequiredFromClaims({ app_metadata: { invite_required: true } })).toBe(true);
+    expect(isInviteRequiredFromClaims({ app_metadata: { invite_required: "true" } })).toBe(false);
+    expect(isInviteRequiredFromClaims({ app_metadata: { provider: "email" } })).toBe(false);
+    expect(isInviteRequiredFromClaims({ app_metadata: null })).toBe(false);
+    expect(isInviteRequiredFromClaims({})).toBe(false);
+  });
+
+  it("ignores the flag in user-writable user_metadata", () => {
+    const claims = { app_metadata: {}, user_metadata: { invite_required: true } };
+    expect(isInviteRequiredFromClaims(claims)).toBe(false);
   });
 });

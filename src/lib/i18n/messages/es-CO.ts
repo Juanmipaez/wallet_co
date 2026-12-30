@@ -53,6 +53,9 @@ export const esCO = {
   welcome: {
     title: "Bienvenido a {app}",
     subtitle: "Dos datos y empezamos.",
+    codeLabel: "Código de invitación",
+    codePlaceholder: "Ej. AMIGOS-7KQ2",
+    codeHint: "Te lo dio quien te invitó.",
     nameLabel: "¿Cómo te llamas?",
     namePlaceholder: "Tu nombre",
     currencyLabel: "Moneda principal",
@@ -66,6 +69,9 @@ export const esCO = {
     saving: "Guardando…",
     errors: {
       invalidName: "Escribe tu nombre (máximo 50 caracteres).",
+      invalidCode: "Ese código no existe. Revísalo e intenta de nuevo.",
+      codeExpired: "Ese código ya venció. Pide uno nuevo a quien te invitó.",
+      codeUsedUp: "Ese código ya se usó. Pide uno nuevo a quien te invitó.",
       generic: "No pudimos guardar. Intenta de nuevo.",
     },
   },
