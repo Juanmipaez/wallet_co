@@ -23,8 +23,8 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 
 | Area | Feature |
 |---|---|
-| Auth | Supabase Auth: Google OAuth + email one-time code (6 digits, typed in the app; the email also has a fallback link). No passwords. See ADR 0005. **Invite code gate (#76, ADR 0012):** accounts created after the gate went live must enter an invite code on the welcome screen before they can use the app; users from before it are never asked. Codes are personal by default (one use) or shared with a use limit, can expire, and are created by the owner in the SQL editor (DEVELOPMENT.md › Invite codes). |
-| Onboarding | **M1:** one welcome screen after the first sign-in: name and base currency (COP, USD, EUR; default COP); timezone detected from the browser (fallback America/Bogota). New accounts also get an invite code field first (#76). **M4:** language choice (once the whole UI is translated), first accounts from presets, default categories. |
+| Auth | Supabase Auth: Google OAuth + email one-time code (6 digits, typed in the app; the email also has a fallback link). No passwords. See ADR 0005. Sign-ups are open to anyone: no invite code (#89, ADR 0013; the invite gate from #76 was removed). |
+| Onboarding | **M1:** one welcome screen after the first sign-in: name and base currency (COP, USD, EUR; default COP); timezone detected from the browser (fallback America/Bogota). **M4:** language choice (once the whole UI is translated), first accounts from presets, default categories. |
 | Accounts | All types (§5.2). Any currency. Archive (soft delete). Reorder. Optional institution preset for logo/color. |
 | Transactions | Expense, income, transfer (same- and cross-currency), adjustment, engine-generated (interest, fee, installment interest). Edit, delete, duplicate. Notes. |
 | Categories | User-defined, kind `income` or `expense`, two levels (parent → child). Icon + color. Seeded defaults. |
@@ -57,7 +57,7 @@ Each milestone ends with something usable and deployed, a GitHub milestone with 
 | M1 | Ledger | Welcome step (name, base currency), accounts, categories, labels, transactions, quick-add, transfers (incl. cross-currency), FX rates, balances, account list. | `v0.2.0` |
 | M2 | Engines | `src/lib/finance` money/rate utils, savings engine, card engine + statement view, GMF, nightly posting job, reconcile. BBVA fixture test passes. | `v0.3.0` |
 | M3 | Budget | Budget months, assignments, expected income, safe-to-spend, card coverage, dashboard. | `v0.4.0` |
-| M4 | Polish & friends | Onboarding presets and language choice, i18n complete, interest-leak alert, invite codes, privacy page, account deletion, Lighthouse PWA pass, iOS splash screens. | `v1.0.0` |
+| M4 | Polish & friends | Onboarding presets and language choice, i18n complete, interest-leak alert, privacy page, account deletion, Lighthouse PWA pass, iOS splash screens. | `v1.0.0` |
 
 **Suggested M0 issues (one branch + PR each):**
 1. `chore/m0-scaffold`: Next.js + TypeScript strict + Tailwind + ESLint + Vitest, pnpm scripts (`lint`, `typecheck`, `test`). `create-next-app` refuses a non-empty folder, so scaffold into a temporary directory and move the files in, keeping this repo's `README.md`, `.gitignore` (merge entries) and docs.
@@ -82,16 +82,14 @@ All tables have `id uuid pk default gen_random_uuid()`, `user_id uuid not null r
 
 ```sql
 profiles            (user_id pk, display_name, base_currency char(3), locale, timezone, invite_code_used)
--- invite_code_used (#76): set by redeem_invite_code; null for users from before
---   invite codes, who were never asked for one.
+-- invite_code_used: the code a user redeemed while the invite gate was live
+--   (#76, 2026-12-30, removed in #89). Null for everyone else; nothing sets it now.
 
 invite_codes        (code text pk, max_uses int default 1, uses int, expires_at timestamptz null, created_at)
--- As built (#76, ADR 0012): code is uppercase letters, digits and dashes (4–32);
---   uses between 0 and max_uses. No user access at all (RLS on, no policies, no
---   grants). redeem_invite_code(code) (security definer) returns ok | invalid |
---   expired | used_up. It locks the code row and clears the new user's
---   app_metadata.invite_required flag, which a trigger on auth.users sets on
---   every sign-up and the proxy checks.
+-- Unused since #89 (ADR 0013): sign-ups are open. Left from the invite gate
+--   (#76, ADR 0012): RLS on, no policies, no grants. redeem_invite_code(code)
+--   still exists but just returns 'ok', since no user carries the
+--   invite_required flag any more. A follow-up drops both.
 
 accounts            (name, type account_type, currency char(3), institution text null,
                      preset_code text null, color, icon, sort_order int, archived_at,
@@ -496,7 +494,7 @@ Per month $m$, all values in base currency:
 
 - Never store bank credentials or full card numbers (last 4 digits max).
 - RLS on every user table; the service-role key is only used server-side in the cron route.
-- Gates read only what users can't write: `app_metadata` (e.g. `invite_required`, ADR 0012), never `user_metadata`, which any signed-in user can change through the Auth API.
+- Gates read only what users can't write: `app_metadata` (ADR 0012), never `user_metadata`, which any signed-in user can change through the Auth API.
 - Account deletion deletes all rows (cascade) and the auth user.
 - No third-party analytics with financial data. Error reporting must scrub amounts and notes.
 - Privacy policy in Spanish referencing Ley 1581 de 2012 (habeas data).

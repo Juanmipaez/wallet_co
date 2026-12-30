@@ -1,58 +1,48 @@
--- pgTAP tests for invite codes (#76, ADR 0012): the new-user flag, the
--- table's lockdown and redeem_invite_code.
+-- pgTAP tests for open sign-ups (#89, ADR 0013): the invite gate from #76 is
+-- gone, and invite_codes stays locked down until a follow-up drops it.
 -- Run with `pnpm test:db` (needs `supabase start`). Everything rolls back.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(13);
 
--- Made-up users. Ana and Beto sign up after the migration; Carla stands in
--- for a user from before it, so her flag is removed by hand.
+-- A made-up user who signs up now.
 insert into auth.users (id, email) values
-  ('11111111-1111-1111-1111-111111111111', 'pgtap-ana@test.invalid'),
-  ('22222222-2222-2222-2222-222222222222', 'pgtap-beto@test.invalid'),
-  ('33333333-3333-3333-3333-333333333333', 'pgtap-carla@test.invalid');
-
-update auth.users set raw_app_meta_data = raw_app_meta_data - 'invite_required'
- where id = '33333333-3333-3333-3333-333333333333';
+  ('11111111-1111-1111-1111-111111111111', 'pgtap-ana@test.invalid');
 
 insert into public.invite_codes (code, max_uses, uses, expires_at) values
-  ('PGTAP-OK', 2, 0, null),
-  ('PGTAP-ONE', 1, 0, now() + interval '1 day'),
-  ('PGTAP-EXPIRED', 5, 0, now() - interval '1 second'),
-  ('PGTAP-FULL', 1, 1, null);
+  ('PGTAP-OK', 2, 0, null);
 
 -- ---------------------------------------------------------------------------
--- Structure and the signup flag (as the postgres superuser)
+-- The gate is gone (as the postgres superuser)
 -- ---------------------------------------------------------------------------
-select ok(
-  (select relrowsecurity from pg_class where oid = 'public.invite_codes'::regclass),
-  'RLS is enabled on invite_codes'
+select hasnt_trigger('auth', 'users', 'on_auth_user_require_invite',
+  'the invite trigger on auth.users is gone');
+select hasnt_function('public', 'require_invite_code',
+  'the function that flagged new users is gone');
+
+select is(
+  (select coalesce(raw_app_meta_data ? 'invite_required', false) from auth.users
+    where id = '11111111-1111-1111-1111-111111111111'),
+  false,
+  'a new auth user carries no invite_required flag'
 );
 
 select is(
-  (select (raw_app_meta_data ->> 'invite_required')::boolean from auth.users
-    where id = '11111111-1111-1111-1111-111111111111'),
-  true,
-  'a new auth user is marked invite_required'
-);
-
-select throws_ok(
-  $$ insert into public.invite_codes (code) values ('bad code') $$,
-  '23514', null,
-  'codes are uppercase letters, digits and dashes'
-);
-
-select throws_ok(
-  $$ update public.invite_codes set uses = 3 where code = 'PGTAP-OK' $$,
-  '23514', null,
-  'uses can''t go past max_uses'
+  (select count(*)::int from auth.users where raw_app_meta_data ? 'invite_required'),
+  0,
+  'no auth user carries the invite_required flag'
 );
 
 -- ---------------------------------------------------------------------------
--- Signed in as Ana (needs a code)
+-- invite_codes stays locked down until it's dropped (ADR 0004)
 -- ---------------------------------------------------------------------------
+select ok(
+  (select relrowsecurity from pg_class where oid = 'public.invite_codes'::regclass),
+  'RLS is still enabled on invite_codes'
+);
+
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
@@ -69,38 +59,19 @@ select throws_ok($$ update public.invite_codes set uses = 0 $$, '42501', null,
 select throws_ok($$ delete from public.invite_codes $$, '42501', null,
   'a user cannot delete invite codes');
 
-select is(public.redeem_invite_code('NOPE-1234'), 'invalid', 'an unknown code is invalid');
-select is(public.redeem_invite_code(''), 'invalid', 'an empty code is invalid');
-select is(public.redeem_invite_code('PGTAP-EXPIRED'), 'expired', 'an expired code is refused');
-select is(public.redeem_invite_code('PGTAP-FULL'), 'used_up', 'a used-up code is refused');
-select is(public.redeem_invite_code('  pgtap-ok '), 'ok',
-  'a valid code works, ignoring case and surrounding spaces');
-select is(public.redeem_invite_code('PGTAP-ONE'), 'ok',
-  'redeeming again after success is ok');
+-- The code deployed before #89 calls this on every welcome submit for about a
+-- minute after the merge. With no flag, any code (even none) gets 'ok'.
+select is(public.redeem_invite_code('PGTAP-OK'), 'ok',
+  'redeem_invite_code lets an unflagged user through');
+select is(public.redeem_invite_code(''), 'ok',
+  'redeem_invite_code lets an unflagged user through without a code');
 
--- ---------------------------------------------------------------------------
--- Signed in as Carla (from before invite codes)
--- ---------------------------------------------------------------------------
-select set_config(
-  'request.jwt.claims',
-  '{"sub": "33333333-3333-3333-3333-333333333333", "role": "authenticated"}',
-  true
-);
-
-select is(public.redeem_invite_code('PGTAP-ONE'), 'ok',
-  'a user who needs no code gets ok');
-
--- ---------------------------------------------------------------------------
--- Anonymous visitor
--- ---------------------------------------------------------------------------
 reset role;
 set local role anon;
 select set_config('request.jwt.claims', '{"role": "anon"}', true);
 
 select throws_ok($$ select * from public.invite_codes $$, '42501', null,
   'anon cannot read invite codes');
-select throws_ok($$ select public.redeem_invite_code('PGTAP-OK') $$, '42501', null,
-  'anon cannot redeem codes');
 
 -- ---------------------------------------------------------------------------
 -- Results (as postgres)
@@ -108,36 +79,11 @@ select throws_ok($$ select public.redeem_invite_code('PGTAP-OK') $$, '42501', nu
 reset role;
 
 select results_eq(
-  $$ select code, uses from public.invite_codes where code like 'PGTAP-%' order by code $$,
-  $$ values ('PGTAP-EXPIRED', 0), ('PGTAP-FULL', 1), ('PGTAP-OK', 1), ('PGTAP-ONE', 0) $$,
-  'only Ana''s one successful redemption was counted'
-);
-
-select is(
-  (select invite_code_used from public.profiles where user_id = '11111111-1111-1111-1111-111111111111'),
-  'PGTAP-OK',
-  'the redeemed code is stored in the profile'
-);
-
-select is(
-  (select raw_app_meta_data ? 'invite_required' from auth.users
-    where id = '11111111-1111-1111-1111-111111111111'),
-  false,
-  'redeeming clears invite_required'
-);
-
-select results_eq(
-  $$ select (u.raw_app_meta_data ->> 'invite_required')::boolean, p.invite_code_used
-     from auth.users u join public.profiles p on p.user_id = u.id
-     where u.id = '22222222-2222-2222-2222-222222222222' $$,
-  $$ values (true, null::text) $$,
-  'Ana redeeming doesn''t touch Beto'
-);
-
-select is(
-  (select invite_code_used from public.profiles where user_id = '33333333-3333-3333-3333-333333333333'),
-  null,
-  'a user who needs no code uses nothing'
+  $$ select c.uses, p.invite_code_used
+     from public.invite_codes c, public.profiles p
+     where c.code = 'PGTAP-OK' and p.user_id = '11111111-1111-1111-1111-111111111111' $$,
+  $$ values (0, null::text) $$,
+  'letting an unflagged user through uses no code and records none'
 );
 
 select * from finish();

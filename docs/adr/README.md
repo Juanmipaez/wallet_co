@@ -15,7 +15,8 @@ Short documents that record an important technical decision, why it was made, an
 | [0009](0009-triggers-for-engine-rows-tied-to-a-transaction.md) | Database triggers for engine rows tied to one user transaction | Accepted |
 | [0010](0010-nightly-engine-job-replays-history.md) | The nightly engine job replays each account's history | Accepted |
 | [0011](0011-security-definer-for-reconcile.md) | `reconcile_account` runs as `security definer` | Accepted |
-| [0012](0012-invite-gate-in-app-metadata.md) | Invite gate: a flag in `app_metadata`, cleared by a `security definer` function | Accepted |
+| [0012](0012-invite-gate-in-app-metadata.md) | Invite gate: a flag in `app_metadata`, cleared by a `security definer` function | Superseded by 0013 |
+| [0013](0013-open-sign-ups.md) | Open sign-ups: invite gate removed | Accepted |
 
 ## Template
 

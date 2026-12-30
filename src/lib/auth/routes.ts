@@ -16,7 +16,7 @@ function isCronRoute(pathname: string): boolean {
 
 export type SessionState =
   | { isSignedIn: false }
-  | { isSignedIn: true; isOnboarded: boolean; isInviteRequired: boolean };
+  | { isSignedIn: true; isOnboarded: boolean };
 
 export type RouteAccess =
   | { action: "allow" }
@@ -25,8 +25,8 @@ export type RouteAccess =
 /**
  * Decides what the proxy does with a request:
  * - signed out → /login (remembering where they were going)
- * - signed in, not onboarded or still needing an invite code → /welcome
- * - signed in, onboarded and invited → skip /login and /welcome
+ * - signed in, not onboarded → /welcome
+ * - signed in and onboarded → skip /login and /welcome
  */
 export function resolveRouteAccess(
   pathname: string,
@@ -44,8 +44,7 @@ export function resolveRouteAccess(
     };
   }
 
-  // Both flags: `onboarded` is user-writable, so it alone can't gate (ADR 0012).
-  if (!session.isOnboarded || session.isInviteRequired) {
+  if (!session.isOnboarded) {
     return pathname === WELCOME_PATH
       ? { action: "allow" }
       : { action: "redirect", to: WELCOME_PATH };
@@ -64,19 +63,5 @@ export function isOnboardedFromClaims(claims: { user_metadata?: unknown }): bool
     typeof metadata === "object" &&
     metadata !== null &&
     (metadata as Record<string, unknown>).onboarded === true
-  );
-}
-
-/**
- * Reads the invite flag from the session's JWT claims. Set on every account
- * created after #76 and cleared by redeem_invite_code (ADR 0012); users can't
- * write app_metadata.
- */
-export function isInviteRequiredFromClaims(claims: { app_metadata?: unknown }): boolean {
-  const metadata = claims.app_metadata;
-  return (
-    typeof metadata === "object" &&
-    metadata !== null &&
-    (metadata as Record<string, unknown>).invite_required === true
   );
 }

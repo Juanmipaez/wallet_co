@@ -1,6 +1,6 @@
 # 0012. Invite gate: a flag in `app_metadata`, cleared by a `security definer` function
 
-- **Status:** Accepted
+- **Status:** Superseded by 0013
 - **Date:** 2026-12-30
 
 ## Context

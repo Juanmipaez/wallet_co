@@ -3,7 +3,6 @@ import { z } from "zod";
 import { DEFAULT_TIMEZONE, SUPPORTED_CURRENCIES } from "@/config/app";
 
 export const NAME_MAX_LENGTH = 50;
-export const INVITE_CODE_MAX_LENGTH = 32;
 
 export function isValidTimeZone(value: string): boolean {
   try {
@@ -14,11 +13,7 @@ export function isValidTimeZone(value: string): boolean {
   }
 }
 
-/**
- * The welcome step. Timezone comes from the browser, so a bad value falls back
- * silently. The invite code is only shown to users who need one; the database
- * decides whether it's valid (redeem_invite_code), so here it's just tidied.
- */
+/** The welcome step. Timezone comes from the browser, so a bad value falls back silently. */
 export const onboardingSchema = z.object({
   name: z.string().trim().min(1).max(NAME_MAX_LENGTH),
   currency: z.enum(SUPPORTED_CURRENCIES),
@@ -26,7 +21,6 @@ export const onboardingSchema = z.object({
     .string()
     .refine(isValidTimeZone)
     .catch(DEFAULT_TIMEZONE),
-  inviteCode: z.string().trim().toUpperCase().max(INVITE_CODE_MAX_LENGTH).default(""),
 });
 
 export type OnboardingInput = z.input<typeof onboardingSchema>;
