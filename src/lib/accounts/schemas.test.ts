@@ -40,8 +40,19 @@ describe("parseAccountForm", () => {
         color: ACCOUNT_COLORS[0],
         engineSettings: { interest_enabled: false, day_count: 365 },
         gmfExempt: true,
+        presetCode: null,
       },
     });
+  });
+
+  it("keeps the preset the form started from (#74)", () => {
+    const result = parseAccountForm({ ...valid, presetCode: "nu" });
+    expect(result.ok && result.data.presetCode).toBe("nu");
+  });
+
+  it("accepts a preset's color, not only the swatches, and lower-cases it", () => {
+    const result = parseAccountForm({ ...valid, color: "#820AD1" });
+    expect(result.ok && result.data.color).toBe("#820ad1");
   });
 
   it("stores what you owe on a credit card as a negative balance", () => {
@@ -75,7 +86,9 @@ describe("parseAccountForm", () => {
     [{ openingDate: "2026-02-30" }, "invalidDate"],
     [{ type: "piggy_bank" }, "generic"],
     [{ currency: "MXN" }, "generic"],
-    [{ color: "#000000" }, "generic"],
+    [{ color: "red" }, "generic"],
+    [{ color: "#12345" }, "generic"],
+    [{ presetCode: "Not A Code" }, "generic"],
   ] as const)("rejects %j with %s", (override, error) => {
     expect(parseAccountForm({ ...valid, ...override })).toEqual({ ok: false, error });
   });

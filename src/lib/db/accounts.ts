@@ -1,9 +1,12 @@
 import { cache } from "react";
 import { z } from "zod";
 
+import type { AccountFormData } from "@/lib/accounts/schemas";
+import { dbBigint } from "@/lib/db/amounts";
+import { createClient } from "@/lib/db/server";
+import type { TablesInsert } from "@/lib/db/types";
 import type { AccountType } from "@/lib/finance/accounts";
 import { toMinor, type Minor } from "@/lib/finance/money";
-import { createClient } from "@/lib/db/server";
 
 export type Account = {
   id: string;
@@ -100,4 +103,22 @@ export async function getAccount(id: string): Promise<Account | null> {
   ]);
   if (error) throw error;
   return data ? toAccount(data, balances) : null;
+}
+
+/**
+ * The `accounts` insert for a validated account form (new account, or one
+ * of the onboarding presets, #74). user_id comes from its default.
+ */
+export function accountInsertRow(data: AccountFormData): TablesInsert<"accounts"> {
+  return {
+    name: data.name,
+    type: data.type,
+    currency: data.currency,
+    color: data.color,
+    opening_balance_minor: dbBigint(data.openingBalance),
+    opening_date: data.openingDate,
+    engine_settings: data.engineSettings,
+    gmf_exempt: data.gmfExempt,
+    preset_code: data.presetCode,
+  };
 }

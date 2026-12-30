@@ -23,4 +23,4 @@ paths:
 - `transactions.engine_key` is unique per account: constraint `unique (account_id, engine_key)` (rows without a key never clash, since nulls are distinct). A plain constraint, not a partial index, so the API can upsert on it (#37).
 - Use Postgres enums for `account_type` and `tx_kind`; add values with `alter type … add value` in new migrations.
 - After any migration: run `supabase db reset` and `pnpm db:types`, and commit the regenerated types with the migration.
-- Seed (`supabase/seed.sql`) contains institution presets (BBVA, Bancolombia, Nu, Nequi, Davivienda, Banco de Bogotá, Daviplata, Revolut, Wise) and a demo user's sample data for local dev only.
+- Institution presets live in migrations, not the seed: production needs them, and the seed never runs there. A new or changed preset is a new migration (`institution_presets`, #74). Seed (`supabase/seed.sql`) is for a demo user's sample data, local dev only.

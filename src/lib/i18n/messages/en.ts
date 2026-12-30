@@ -99,6 +99,22 @@ export const en = {
       generic: "We couldn't save. Try again.",
     },
   },
+  welcomeAccounts: {
+    title: "Add your accounts",
+    subtitle: "Tick where your money is and how much you have today. You can fine-tune the rest later.",
+    balance: "How much do you have today?",
+    debt: "How much do you owe today?",
+    statementDay: "Statement day",
+    dueDay: "Payment due day",
+    cardHint: "They're on your statement. Without them the app can't work out the card.",
+    otherBanks: "Bank not listed? Add it later from Accounts.",
+    submit: "Create accounts",
+    saving: "Creating…",
+    skip: "Skip for now",
+    errors: {
+      generic: "We couldn't create the accounts. Try again.",
+    },
+  },
   accounts: {
     total: "Total",
     totalConverted: "Includes {currencies} at the {date} rate.",
@@ -165,6 +181,12 @@ export const en = {
         interestDayCount: "Days in the interest year",
         inclusive: "Count the purchase day in the interest",
         inclusiveHint: "This matches BBVA statements more closely.",
+      },
+      preset: {
+        title: "Start from a bank",
+        hint: "Fills in the form for you. You can change everything.",
+        none: "None",
+        product: "Product",
       },
       errors: {
         invalidName: "Enter a name (60 characters max).",

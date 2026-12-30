@@ -43,7 +43,13 @@ isOneToOne: false
                     "archived_at"?: string | null,"color"?: string | null,"created_at"?: string,"currency"?: string,"engine_settings"?: NonNullable<Json>,"gmf_exempt"?: boolean,"icon"?: string | null,"id"?: string,"institution"?: string | null,"last_reconciled_at"?: string | null,"name"?: string,"opening_balance_minor"?: number,"opening_date"?: string,"preset_code"?: string | null,"sort_order"?: number,"type"?: Database["public"]['Enums']["account_type"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "accounts_preset_code_fkey"
+      columns: ["preset_code"]
+isOneToOne: false
+      referencedRelation: "institution_presets"
+      referencedColumns: ["code"]
+    }
                   ]
                 },"budget_assignments": {
                   Row: {
@@ -191,6 +197,20 @@ isOneToOne: true
                   }
                   Update: {
                     "created_at"?: string,"date"?: string,"quote"?: string,"rate_per_usd"?: number,"source"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"institution_presets": {
+                  Row: {
+                    "code": string,"color": string,"country": string,"created_at": string,"defaults": NonNullable<Json>,"logo_url": string | null,"name": string,"sort_order": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"color": string,"country": string,"created_at"?: string,"defaults"?: NonNullable<Json>,"logo_url"?: string | null,"name": string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "code"?: string,"color"?: string,"country"?: string,"created_at"?: string,"defaults"?: NonNullable<Json>,"logo_url"?: string | null,"name"?: string,"sort_order"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     

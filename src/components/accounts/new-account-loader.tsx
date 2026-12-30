@@ -1,12 +1,16 @@
 import { AccountForm } from "@/components/accounts/account-form";
 import { ACCOUNT_COLORS, ENGINE_FORM_DEFAULTS } from "@/lib/accounts/schemas";
 import { todayInTimeZone } from "@/lib/dates";
+import { listPresets } from "@/lib/db/presets";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { getLocaleMessages } from "@/lib/i18n/server";
 
-/** Title and new-account form with the user's currency and today's date. Render inside <Suspense>. */
+/**
+ * Title and new-account form with the user's currency, today's date and the
+ * institution presets (#74). Render inside <Suspense>.
+ */
 export async function NewAccountLoader() {
-  const prefs = await getProfilePrefs();
+  const [prefs, presets] = await Promise.all([getProfilePrefs(), listPresets()]);
   const messages = (await getLocaleMessages()).accounts;
 
   return (
@@ -15,6 +19,7 @@ export async function NewAccountLoader() {
       <AccountForm
         messages={messages}
         locale={prefs.locale}
+        presets={presets}
         defaults={{
           name: "",
           type: "wallet",
@@ -24,6 +29,7 @@ export async function NewAccountLoader() {
           color: ACCOUNT_COLORS[0],
           engine: ENGINE_FORM_DEFAULTS,
           paysGmf: false,
+          presetCode: null,
         }}
       />
     </>
