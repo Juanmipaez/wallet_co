@@ -243,6 +243,23 @@ export function cycleInterestBreakdown<P extends CardPurchase>(
 }
 
 /**
+ * What a purchase will cost in interest over its life (#75, the interest-leak
+ * alert): its line on every statement from its own (`00 DE n`) through
+ * `n DE n`, the same formula as `cycleInterest`, rounded once. An estimate:
+ * the bank rounds each statement as a whole. 0 for 1 installment, no rate or 0 %.
+ */
+export function purchaseLifetimeInterest(purchase: CardPurchase, settings: StatementSettings): Minor {
+  const first = statementFor(purchase.date, settings.statement_day);
+  let total = new D(0);
+  for (let k = 0; k <= purchase.installments; k++) {
+    const cycle = cycleOf(statementMonthsAfter(first, k, settings.statement_day), settings);
+    const line = purchaseInterestLine(purchase, cycle, settings, cycle.statement);
+    if (line) total = total.plus(line.interest);
+  }
+  return roundMinor(total);
+}
+
+/**
  * How far a purchase on installments is, as of the last closed statement:
  * installments billed (0..n: `billed DE n`) and the principal not billed yet.
  */

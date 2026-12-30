@@ -25,10 +25,12 @@ export type Account = {
   gmfExempt: boolean;
   /** When the user last reconciled with the bank (ISO timestamp), or null if never (#41). */
   lastReconciledAt: string | null;
+  /** The onboarding preset it was made from (#74), e.g. "bbva", or null. */
+  presetCode: string | null;
 };
 
 const COLUMNS =
-  "id, name, type, currency, color, archived_at, opening_balance_minor, opening_date, engine_settings, gmf_exempt, last_reconciled_at";
+  "id, name, type, currency, color, archived_at, opening_balance_minor, opening_date, engine_settings, gmf_exempt, last_reconciled_at, preset_code";
 
 type AccountRow = {
   id: string;
@@ -42,6 +44,7 @@ type AccountRow = {
   engine_settings: unknown;
   gmf_exempt: boolean;
   last_reconciled_at: string | null;
+  preset_code: string | null;
 };
 
 function toAccount(row: AccountRow, balances: ReadonlyMap<string, Minor>): Account {
@@ -59,6 +62,7 @@ function toAccount(row: AccountRow, balances: ReadonlyMap<string, Minor>): Accou
     engineSettings: row.engine_settings,
     gmfExempt: row.gmf_exempt,
     lastReconciledAt: row.last_reconciled_at,
+    presetCode: row.preset_code,
   };
 }
 

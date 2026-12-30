@@ -200,7 +200,8 @@ transaction_labels  (transaction_id, label_id)  pk(transaction_id, label_id)
 
 card_purchases      (transaction_id pk, installments int,           -- 1..48
                      rate_ea_at_purchase numeric(12,8),
-                     is_international bool default false)
+                     is_international bool default false,
+                     leak_dismissed_at timestamptz)                -- #75: interest-leak alert dismissed; null = not
 -- As built (#38): 1:1 with its transaction (transaction_id is the pk, no id;
 --   plus user_id for RLS), deleted with it. Only for an expense on a
 --   credit_card account (guard trigger). A card expense without a row (recorded
@@ -364,6 +365,13 @@ As built (#39):
 
 **Interest-leak alert:** if a card purchase has $n > 1$ and the user's history shows they pay `pago_total` every cycle, show "This purchase on n installments will cost ≈ $X in interest. Switch it to 1 installment in your bank app." (BBVA: app → card → *Cambio de plazo de una compra puntual*.)
 
+As built (#75), in `src/lib/finance/leak.ts` and `purchaseLifetimeInterest` in `statement.ts`:
+- **Pays in full** (`paysInFull`): checks the last **3** statements whose due date has passed (a statement is due through the end of its due date), leaving out those dated before the card's `opening_date`. On each, the card's debt at the statement date (−balance, so the opening balance, refunds and posted interest count) less everything that came into the card from the day after the statement through the due date must leave at most **1 %** of the debt. That's leeway for the app's interest being a little off the bank's. Paying before the statement date counts, since it lowers the balance. Whatever is left unpaid stays in the balance, so it counts against the next statement too. A statement that owed nothing is paid. A card with no statement due yet counts as paying in full: a new card is when the alert helps most.
+- **Which purchases** (`leakAlerts`): $n > 1$, a rate above 0, not dismissed, and still in time to switch: from the purchase through the due date of the first statement it's on (`00 DE n`). Newest first. None if the user doesn't pay in full.
+- **Interest shown** (`purchaseLifetimeInterest`): the purchase's line on every statement from `00 DE n` through `n DE n`, with the same formula as `cycleInterest`, summed unrounded and rounded once. It's an estimate (≈), since the bank rounds each statement as a whole. Example: 110.000 COP on 2026-09-04 at 12 installments, 29,21 % E.A. (statement on the 30th) ≈ **17.312,41**, of which 2.085,99 is on the first statement. Computed separately in Python with the same rules.
+- **Dismissing** sets `card_purchases.leak_dismissed_at` (null = not dismissed), so it holds on every device. Changing the purchase to 1 installment in the app also removes the alert.
+- The bank's how-to comes from the card's preset (`accounts.preset_code`, #74), as an i18n string per preset code. Only BBVA has one so far. A card without a preset shows no hint.
+
 ### 6.4 GMF (4×1000)
 
 For any outflow (expense, outgoing transfer leg) from an account with `currency = 'COP'` and `gmf_exempt = false`, post a linked `fee` of $-\lceil 0.004 \cdot |A| \rceil$ minor units, `parent_tx_id` = outflow, `engine_key = gmf:<tx_id>`. Deleting/editing the outflow updates or deletes the fee. v1 ignores the exempt-account monthly threshold; note it in the UI.
@@ -472,7 +480,8 @@ Target: amount + category + save = **3 taps** for the common case.
     - **"Último corte"**: the last closed statement's pago total and mínimo and its due date, shown until the due date passes (and only if it billed anything). These are the statement's amounts; payments made since don't reduce them.
     - **"Ciclo actual"**: next statement and due dates, purchases of the cycle so far (facturación), interest accrued up to today (`interestThrough`: the cycle formula counting days up to today), and the projected pago total and mínimo at the statement date, "if you don't buy anything else before the statement".
     - **"Compras a cuotas"**: purchases with $n > 1$ that still have installments to bill, newest first, in the bank's format (`00 DE 12` = billed by the last closed statement), with a progress bar and the principal not yet billed (`purchaseProgress`). Hidden when there are none.
-    - The page reads the card's expenses from the last 50 months (a purchase can't bill longer than 48 statements) through RLS (`src/lib/db/card-purchases.ts`). Leak alerts are M4.
+    - The page reads the card's expenses from the last 50 months (a purchase can't bill longer than 48 statements) through RLS (`src/lib/db/card-purchases.ts`).
+  - *As built (#75):* **"Intereses que puedes evitar"**, above "Compras a cuotas", only on the card's page (not on Home). It lists each purchase from the interest-leak alert (§6.3) with its name, date and amount, "Esta compra a n cuotas te costará ≈ $X en intereses. Pásala a 1 cuota en la app de tu banco.", the bank's how-to when the card has a preset, and a dismiss button (✕, 44 px). Hidden when there are none. The pays-in-full check reads the card's balance on the first statement checked (`account_balances_on`) and its transactions through the last due date (`src/lib/db/card-leak.ts`).
 - **Budget:** to-assign at top, categories with assigned / spent / left, expected income list, card coverage.
   - *As built (#52):* `/budget?month=YYYY-MM`, from the oldest account's month through next month (default: this month). A month switcher; the "Por asignar" card (red with "Asignaste $X más de lo que tienes" when negative) with its parts: "Dinero inicial" in the first month or "Del mes anterior", "Recibido este mes", "Asignado este mes". Below, "Gastos": each expense category with an inline amount field (the category's own amount) that saves on leaving it or Enter; blank = 0. A parent with assigned children also shows "$X con subcategorías". Archived categories appear only while they have money assigned or spending that month.
   - *As built (#53):* under each row with money assigned or spent, a bar and "Gastado $X · Quedan $Y" (red "Gastado $X · Te pasaste $Y" when spent > assigned, including spending with nothing assigned). A parent's bar compares its total with its children against its spending with theirs. Spending in a currency with no rate is left out and named on the "Por asignar" card.

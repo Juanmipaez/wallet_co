@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { D } from "./decimal";
 import { parseCardSettings, type CardSettings } from "./engine-settings";
-import { BBVA_RATE, BBVA_STATEMENT, cop, INSURANCE } from "./fixtures/bbva";
-import { minor, type Minor } from "./money";
+import { BBVA_PURCHASES, BBVA_RATE, BBVA_STATEMENT, cop, INSURANCE } from "./fixtures/bbva";
+import { minor, roundMinor, type Minor } from "./money";
 import {
   cardInterestKey,
   cardInterestPostings,
@@ -14,6 +14,7 @@ import {
   installmentPrincipal,
   installmentsEndingSoon,
   interestThrough,
+  purchaseLifetimeInterest,
   purchaseProgress,
   statementDateIn,
   statementProjection,
@@ -439,5 +440,38 @@ describe("installmentsEndingSoon", () => {
   it("is empty when nothing is ending", () => {
     expect(installmentsEndingSoon([], last, 30, 2)).toEqual([]);
     expect(installmentsEndingSoon([done, early, single], last, 30, 2)).toEqual([]);
+  });
+});
+
+describe("purchaseLifetimeInterest", () => {
+  const first = BBVA_PURCHASES[0]!; // 110.000 on 2026-09-04, 12 installments, 29,21 % E.A.
+
+  it("adds the purchase's interest on every statement, 00 DE 12 through 12 DE 12", () => {
+    // Computed apart (Python, Decimal): 00 DE 12 = 110.000 × i_d × 27 days = 2.085,99;
+    // then 01..12 DE 12 on the principal not yet billed, for each cycle's days.
+    const interest = purchaseLifetimeInterest(first, settings());
+    report("110.000 at 12 (life)", "17312.41", pesos(interest));
+    expect(interest).toBe(minor(1731241n));
+  });
+
+  it("is what the 13 statements charge for it, rounded once", () => {
+    const s = settings();
+    let total = new D(0);
+    for (let k = 0; k <= 12; k++) {
+      const statement = statementDateIn(2026 + Math.floor((8 + k) / 12), ((8 + k) % 12) + 1, 30);
+      total = total.plus(cycleInterestBreakdown([first], cycleOf(statement, s), s).total);
+    }
+    expect(purchaseLifetimeInterest(first, s)).toBe(roundMinor(total));
+  });
+
+  it("is 0 for 1 installment, no rate or 0 %", () => {
+    expect(purchaseLifetimeInterest({ ...first, installments: 1 }, settings())).toBe(0n);
+    expect(purchaseLifetimeInterest({ ...first, rateEa: null }, settings())).toBe(0n);
+    expect(purchaseLifetimeInterest({ ...first, rateEa: new D(0) }, settings())).toBe(0n);
+  });
+
+  it("follows the day-count settings, like the statements", () => {
+    const exclusive = purchaseLifetimeInterest(first, settings({ interest_count_inclusive: false }));
+    expect(exclusive < purchaseLifetimeInterest(first, settings())).toBe(true);
   });
 });
