@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 
 import { LoginForm } from "@/components/auth/login-form";
+import { LegalText } from "@/components/legal/legal-text";
 import { APP_NAME, DEFAULT_LOCALE } from "@/config/app";
 import { format, getMessages } from "@/lib/i18n";
 
 export default function LoginPage() {
   // Before sign-in there's no profile yet, so the default locale is used.
-  const m = getMessages(DEFAULT_LOCALE).login;
+  const messages = getMessages(DEFAULT_LOCALE);
+  const m = messages.login;
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center px-4 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
@@ -21,6 +23,13 @@ export default function LoginPage() {
         <Suspense fallback={<div className="h-64" aria-hidden />}>
           <LoginForm messages={m} />
         </Suspense>
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          <LegalText
+            text={messages.legal.loginNotice}
+            messages={messages.legal}
+            locale={DEFAULT_LOCALE}
+          />
+        </p>
       </div>
     </main>
   );

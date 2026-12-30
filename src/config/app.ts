@@ -23,3 +23,10 @@ export const RECONCILE_REMINDER_DAYS = 30;
 
 /** Home lists card purchases with at most this many installments left to bill (#64, SPEC §8.3). */
 export const INSTALLMENTS_ENDING_SOON_LEFT = 2;
+
+/**
+ * Where people send privacy requests (Ley 1581: access, correct, delete).
+ * Shown on /privacy and /terms (#77).
+ * TODO(#77): placeholder until the owner picks the real address; replace before merging.
+ */
+export const LEGAL_CONTACT_EMAIL = "privacidad@wallet-co.invalid";

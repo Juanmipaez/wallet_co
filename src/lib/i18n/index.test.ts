@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { format, getMessages, isLocale } from "@/lib/i18n";
+import { format, formatParts, getMessages, isLocale } from "@/lib/i18n";
 import { en } from "@/lib/i18n/messages/en";
 import { esCO } from "@/lib/i18n/messages/es-CO";
 
@@ -36,6 +36,31 @@ describe("format", () => {
 
   it("leaves unknown placeholders untouched", () => {
     expect(format("{a} and {b}", { a: "x" })).toBe("x and {b}");
+  });
+});
+
+describe("formatParts", () => {
+  const link = (label: string) => ({ link: label });
+
+  it("splits the template around the values", () => {
+    expect(
+      formatParts("Aceptas los {terms} y la {privacy}.", {
+        terms: link("Términos"),
+        privacy: link("Política"),
+      }),
+    ).toEqual(["Aceptas los ", { link: "Términos" }, " y la ", { link: "Política" }, "."]);
+  });
+
+  it("handles values at the edges and repeated placeholders", () => {
+    expect(formatParts("{a}-{a}", { a: 1 })).toEqual([1, "-", 1]);
+  });
+
+  it("leaves unknown placeholders as text", () => {
+    expect(formatParts("Hola {name}", {})).toEqual(["Hola ", "{name}"]);
+  });
+
+  it("returns plain text untouched", () => {
+    expect(formatParts("Sin enlaces", {})).toEqual(["Sin enlaces"]);
   });
 });
 
