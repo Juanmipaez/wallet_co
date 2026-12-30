@@ -5,6 +5,11 @@ export const esCO = {
   app: {
     description: "Tus finanzas personales: cuentas, tarjetas y presupuesto, como en tu banco.",
   },
+  /** Each language's name in that language: identical in every catalog (#73). */
+  languages: {
+    "es-CO": "Español",
+    en: "English",
+  },
   nav: {
     label: "Navegación principal",
     home: "Inicio",
@@ -22,6 +27,12 @@ export const esCO = {
     labelsHint: "Renombra, cambia el color o borra tus etiquetas",
     legal: "Privacidad y términos",
     legalHint: "Cómo tratamos tus datos y las reglas de uso",
+    language: {
+      title: "Idioma",
+      errors: {
+        generic: "No pudimos cambiar el idioma. Intenta de nuevo.",
+      },
+    },
     deleteAccount: {
       title: "Eliminar cuenta",
       hint: "Borra tu cuenta y todos tus datos",
@@ -73,6 +84,7 @@ export const esCO = {
     subtitle: "Dos datos y empezamos.",
     nameLabel: "¿Cómo te llamas?",
     namePlaceholder: "Tu nombre",
+    languageLabel: "Idioma",
     currencyLabel: "Moneda principal",
     currencyHint: "En esta moneda verás tu patrimonio y tu presupuesto.",
     currencies: {

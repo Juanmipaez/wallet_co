@@ -17,6 +17,31 @@ export function getMessages(locale: unknown = DEFAULT_LOCALE): Messages {
   return catalogs[isLocale(locale) ? locale : DEFAULT_LOCALE];
 }
 
+/**
+ * The supported locale a browser asks for first (#73), from an
+ * `Accept-Language` header: languages in q-value order, any `es-*` → es-CO,
+ * any `en-*` → en. Nothing supported (or no header) → es-CO.
+ */
+export function negotiateLocale(acceptLanguage: string | null): Locale {
+  const ranked = (acceptLanguage ?? "")
+    .split(",")
+    .map((entry, index) => {
+      const [tag = "", ...params] = entry.trim().split(";");
+      const qParam = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+      const q = qParam === undefined ? 1 : Number(qParam.slice(2));
+      return { language: tag.trim().toLowerCase().split("-")[0], q, index };
+    })
+    .filter(({ q }) => Number.isFinite(q) && q > 0)
+    // Stable on equal q: the browser's own order wins.
+    .sort((a, b) => b.q - a.q || a.index - b.index);
+
+  for (const { language } of ranked) {
+    if (language === "es") return "es-CO";
+    if (language === "en") return "en";
+  }
+  return DEFAULT_LOCALE;
+}
+
 /** Replaces `{name}` placeholders. Unknown placeholders are left as they are. */
 export function format(
   template: string,

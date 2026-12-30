@@ -5,15 +5,9 @@ import { m } from "./messages";
 
 /**
  * Signs up a brand-new user through the real login page (email + code) and
- * completes the welcome step with the defaults (base currency COP).
- * `name` is the display name the home greeting shows.
+ * stops at the welcome step, which may render without a URL change.
  */
-export async function signUpAndOnboard(
-  page: Page,
-  request: APIRequestContext,
-  email: string,
-  name = "E2E",
-): Promise<void> {
+export async function signUp(page: Page, request: APIRequestContext, email: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(m.login.emailLabel).fill(email);
   await page.getByRole("button", { name: m.login.sendCode }).click();
@@ -22,8 +16,21 @@ export async function signUpAndOnboard(
   const code = await readSignInCode(request, email);
   // Six digits auto-submit the code.
   await page.getByRole("textbox").fill(code);
+}
 
-  // A new user gets the welcome step (it may render without a URL change).
+/**
+ * Signs up a brand-new user and completes the welcome step with the
+ * defaults (the browser's language, base currency COP). Expects an es-CO
+ * browser, the projects' default. `name` is what the home greeting shows.
+ */
+export async function signUpAndOnboard(
+  page: Page,
+  request: APIRequestContext,
+  email: string,
+  name = "E2E",
+): Promise<void> {
+  await signUp(page, request, email);
+
   const nameField = page.getByLabel(m.welcome.nameLabel);
   await nameField.fill(name);
   await page.getByRole("button", { name: m.welcome.submit }).click();

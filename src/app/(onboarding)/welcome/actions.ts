@@ -29,6 +29,7 @@ export async function completeOnboarding(
     .update({
       display_name: parsed.data.name,
       base_currency: parsed.data.currency,
+      locale: parsed.data.locale,
       timezone: parsed.data.timezone,
     })
     .eq("user_id", user.id);

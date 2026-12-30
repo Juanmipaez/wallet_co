@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { SettingsOverview } from "@/components/settings/settings-overview";
 
-// Placeholder: profile, currency, locale and timezone settings arrive in M4.
+// Categories, labels, language (#73), account, legal and account deletion.
 export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-6 py-6">

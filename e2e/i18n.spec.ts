@@ -1,10 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { formatMoney, minor } from "@/lib/finance/money";
 import { format } from "@/lib/i18n";
 
 import { setProfileLocale } from "./helpers/local-db";
 import { m as es, mEn as en } from "./helpers/messages";
+import { expectEnglishShell } from "./helpers/shell";
 import { signUpAndOnboard } from "./helpers/sign-up";
 
 // A throwaway user whose profile locale is en: never the shared es-CO one.
@@ -12,17 +13,6 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const NAME = "Ada";
 const ACCOUNT = "Wallet e2e";
-
-/** The shell is in English: <html lang>, the tab bar and the header button. */
-async function expectEnglishShell(page: Page) {
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  const nav = page.getByRole("navigation", { name: en.nav.label });
-  for (const key of ["home", "accounts", "budget", "activity"] as const) {
-    await expect(nav.getByRole("link", { name: en.nav[key], exact: true })).toBeVisible();
-  }
-  await expect(page.getByRole("link", { name: en.nav.settings, exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: es.nav.label })).toHaveCount(0);
-}
 
 test("a user with locale en sees the main screens in English", async ({ page, request }, testInfo) => {
   // One user is enough: the dark project would only repeat this with another one.
