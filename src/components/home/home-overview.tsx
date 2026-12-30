@@ -21,7 +21,7 @@ import { getNetWorth } from "@/lib/db/net-worth";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { listTransactions } from "@/lib/db/transactions";
 import { expectedDueSoon } from "@/lib/finance/budget";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /** How many transactions Home shows (SPEC §8.3). */
 const RECENT_COUNT = 5;
@@ -31,7 +31,7 @@ const RECENT_COUNT = 5;
  * budget, money left to assign (#62), the next card payment, installments ending soon (#64),
  * expected income due soon (#61), accounts to reconcile (#63) and the latest transactions. Reads the session: render inside <Suspense>.
  */
-export async function HomeOverview({ messages: m }: { messages: Messages }) {
+export async function HomeOverview() {
   // Profile and accounts are read once per request (React cache), not per loader.
   const [accounts, prefs, netWorth, budget, coverage, installmentsEnding, recent] = await Promise.all([
     listAccounts(),
@@ -42,6 +42,7 @@ export async function HomeOverview({ messages: m }: { messages: Messages }) {
     listInstallmentsEnding(),
     listTransactions({ limit: RECENT_COUNT }),
   ]);
+  const m = await getLocaleMessages();
 
   if (accounts.length === 0) {
     return (

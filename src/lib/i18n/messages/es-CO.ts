@@ -13,9 +13,6 @@ export const esCO = {
     activity: "Movimientos",
     settings: "Ajustes",
   },
-  placeholder: {
-    comingSoon: "Esta sección llega en {milestone}.",
-  },
   settings: {
     signOut: "Cerrar sesión",
     signedInAs: "Sesión iniciada como {email}",
@@ -185,6 +182,15 @@ export const esCO = {
     archivedSection: "Archivadas",
     system: "Sistema",
     fixed: "Fijo",
+    systemNames: {
+      // Must equal the names seed_default_categories inserts (create_categories migration).
+      other_expense: "Otros gastos",
+      interest_fees: "Intereses y comisiones",
+      adjustments_out: "Ajustes",
+      other_income: "Otros ingresos",
+      savings_interest: "Rendimientos",
+      adjustments_in: "Ajustes",
+    },
     form: {
       newTitle: "Nueva categoría",
       newSubTitle: "Nueva subcategoría en {parent}",

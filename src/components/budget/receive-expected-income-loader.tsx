@@ -9,7 +9,8 @@ import { expectedIncomeOptions, getExpectedIncome } from "@/lib/db/expected-inco
 import { getProfilePrefs } from "@/lib/db/profile";
 import { monthOf } from "@/lib/finance/budget";
 import { formatAmountInput, formatMoney } from "@/lib/finance/money";
-import { format, type Messages } from "@/lib/i18n";
+import { format } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /**
  * "Mark received" for one item (#54): the income form pre-filled from it,
@@ -19,13 +20,12 @@ import { format, type Messages } from "@/lib/i18n";
 export async function ReceiveExpectedIncomeLoader({
   params,
   searchParams,
-  messages: m,
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-  messages: Messages["budget"]["expected"];
 }) {
   const [{ id }, { month: requested, from }, prefs] = await Promise.all([params, searchParams, getProfilePrefs()]);
+  const m = (await getLocaleMessages()).budget.expected;
   const today = todayInTimeZone(new Date(), prefs.timezone);
   const month = monthParam(requested, monthOf(today));
   // Opened from Home (#61): go back there, not to the Budget.

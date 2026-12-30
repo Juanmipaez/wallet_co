@@ -11,7 +11,7 @@ import { getRateRowsOn } from "@/lib/db/fx";
 import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { parseCardSettings } from "@/lib/finance/engine-settings";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 import { sortByName } from "@/lib/labels/sort";
 import { installmentDefaults } from "@/lib/transactions/installments";
 import { safeReturnPath } from "@/lib/transactions/schemas";
@@ -23,12 +23,8 @@ import { safeReturnPath } from "@/lib/transactions/schemas";
  */
 export async function NewTransactionLoader({
   searchParams,
-  messages: m,
-  labelMessages,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-  messages: Messages["transactions"];
-  labelMessages: Messages["labels"]["picker"];
 }) {
   const { account: accountParam } = await searchParams;
   const [accounts, categories, labels, prefs] = await Promise.all([
@@ -37,6 +33,9 @@ export async function NewTransactionLoader({
     listLabels(),
     getProfilePrefs(),
   ]);
+  const messages = await getLocaleMessages();
+  const m = messages.transactions;
+  const labelMessages = messages.labels.picker;
   const active = accounts.filter((account) => !account.archived);
   const preselected = active.find((account) => account.id === accountParam);
   const returnTo = safeReturnPath(preselected ? `/accounts/${preselected.id}` : "/activity");

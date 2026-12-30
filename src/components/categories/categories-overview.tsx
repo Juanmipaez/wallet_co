@@ -8,7 +8,7 @@ import { CATEGORY_KINDS, isCategoryKind } from "@/lib/categories/schemas";
 import { buildCategoryTree } from "@/lib/categories/tree";
 import { listCategories } from "@/lib/db/categories";
 import { getProfilePrefs } from "@/lib/db/profile";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /**
  * Expense/income toggle, the active categories as a tree, and the archived ones.
@@ -16,14 +16,13 @@ import type { Messages } from "@/lib/i18n";
  */
 export async function CategoriesOverview({
   searchParams,
-  messages: m,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-  messages: Messages["categories"];
 }) {
   const { kind: kindParam } = await searchParams;
   const kind = isCategoryKind(kindParam) ? kindParam : "expense";
   const [categories, prefs] = await Promise.all([listCategories(), getProfilePrefs()]);
+  const m = (await getLocaleMessages()).categories;
 
   const ofKind = categories.filter((category) => category.kind === kind);
   const active = buildCategoryTree(

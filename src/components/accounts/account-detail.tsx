@@ -22,7 +22,8 @@ import {
 import { formatMoney } from "@/lib/finance/money";
 import { cycleOf } from "@/lib/finance/statement";
 import { formatRateDate } from "@/lib/fx/notes";
-import { format, type Messages } from "@/lib/i18n";
+import { format } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /**
  * One account: derived balance, actions, and its transactions by day.
@@ -30,14 +31,13 @@ import { format, type Messages } from "@/lib/i18n";
  */
 export async function AccountDetail({
   params,
-  messages,
 }: {
   params: Promise<{ id: string }>;
-  messages: Pick<Messages, "accounts" | "accountDetail" | "transactions">;
 }) {
   const { id } = await params;
-  const m = messages.accountDetail;
   const [account, prefs] = await Promise.all([getAccount(id), getProfilePrefs()]);
+  const messages = await getLocaleMessages();
+  const m = messages.accountDetail;
 
   if (!account) {
     return (

@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+import { categoryDisplayName } from "@/lib/categories/names";
 import { categorySelectOptions } from "@/lib/categories/options";
 import { listAccounts } from "@/lib/db/accounts";
 import { listCategories } from "@/lib/db/categories";
 import { createClient } from "@/lib/db/server";
+import { getLocale } from "@/lib/i18n/server";
 import { toMinor, type Minor } from "@/lib/finance/money";
 
 export type ExpectedIncomeStatus = "expected" | "received" | "cancelled";
@@ -26,7 +28,7 @@ export type ExpectedIncome = {
 
 const COLUMNS =
   "id, date, amount_minor::text, currency, account_id, category_id, note, status, received_tx_id, " +
-  "account:accounts (name), category:categories (name)";
+  "account:accounts (name), category:categories (name, system_key)";
 
 type ExpectedIncomeRow = {
   id: string;
@@ -39,14 +41,14 @@ type ExpectedIncomeRow = {
   status: string;
   received_tx_id: string | null;
   account: { name: string } | null;
-  category: { name: string } | null;
+  category: { name: string; system_key: string | null } | null;
 };
 
 function toStatus(value: string): ExpectedIncomeStatus {
   return value === "received" || value === "cancelled" ? value : "expected";
 }
 
-function fromRow(row: ExpectedIncomeRow): ExpectedIncome {
+function fromRow(row: ExpectedIncomeRow, locale: string): ExpectedIncome {
   return {
     id: row.id,
     date: row.date,
@@ -55,7 +57,9 @@ function fromRow(row: ExpectedIncomeRow): ExpectedIncome {
     accountId: row.account_id,
     accountName: row.account?.name ?? null,
     categoryId: row.category_id,
-    categoryName: row.category?.name ?? null,
+    categoryName: row.category
+      ? categoryDisplayName(row.category.name, row.category.system_key, locale)
+      : null,
     note: row.note,
     status: toStatus(row.status),
     receivedTxId: row.received_tx_id,
@@ -77,7 +81,8 @@ export async function listExpectedIncome(monthStart: string, monthEnd: string): 
     .order("created_at")
     .overrideTypes<ExpectedIncomeRow[], { merge: false }>();
   if (error) throw error;
-  return data.map(fromRow);
+  const locale = await getLocale();
+  return data.map((row) => fromRow(row, locale));
 }
 
 /** One item, or null if it doesn't exist or isn't the user's. */
@@ -91,7 +96,7 @@ export async function getExpectedIncome(id: string): Promise<ExpectedIncome | nu
     .overrideTypes<ExpectedIncomeRow[], { merge: false }>();
   if (error) throw error;
   const row = data[0];
-  return row ? fromRow(row) : null;
+  return row ? fromRow(row, await getLocale()) : null;
 }
 
 export type ExpectedIncomeOptions = {

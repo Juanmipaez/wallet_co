@@ -6,17 +6,16 @@ import { todayInTimeZone } from "@/lib/dates";
 import { expectedIncomeOptions } from "@/lib/db/expected-income";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { monthOf, monthStart } from "@/lib/finance/budget";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /** Add expected income (#54). `?month=` is the Budget month to go back to. Render inside <Suspense>. */
 export async function NewExpectedIncomeLoader({
   searchParams,
-  messages: m,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-  messages: Messages["budget"]["expected"];
 }) {
   const [{ month: requested }, prefs] = await Promise.all([searchParams, getProfilePrefs()]);
+  const m = (await getLocaleMessages()).budget.expected;
   const today = todayInTimeZone(new Date(), prefs.timezone);
   const month = monthParam(requested, monthOf(today));
   const options = await expectedIncomeOptions(prefs.locale);

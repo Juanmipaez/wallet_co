@@ -18,6 +18,7 @@ Short documents that record an important technical decision, why it was made, an
 | [0012](0012-invite-gate-in-app-metadata.md) | Invite gate: a flag in `app_metadata`, cleared by a `security definer` function | Superseded by 0013 |
 | [0013](0013-open-sign-ups.md) | Open sign-ups: invite gate removed | Accepted |
 | [0014](0014-account-deletion-via-security-definer.md) | Account deletion through a `security definer` function, not the service-role key | Accepted |
+| [0015](0015-request-locale-from-profile.md) | UI language from `profiles.locale`, read inside `<Suspense>`; system categories translated until renamed | Accepted |
 
 ## Template
 

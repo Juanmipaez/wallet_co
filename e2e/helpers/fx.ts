@@ -1,18 +1,6 @@
-import { execFileSync } from "node:child_process";
-
 import { expect, type APIRequestContext } from "@playwright/test";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-
-/** The local stack's secret key: from the env, else from `supabase status`. Never a cloud key. */
-function localSecretKey(): string {
-  if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(SUPABASE_URL)) {
-    throw new Error(`e2e only writes to the local Supabase, not ${SUPABASE_URL}`);
-  }
-  if (process.env.SUPABASE_SECRET_KEY) return process.env.SUPABASE_SECRET_KEY;
-  const status = JSON.parse(execFileSync("supabase", ["status", "-o", "json"], { encoding: "utf8" }));
-  return status.SECRET_KEY as string;
-}
+import { localSecretKey, SUPABASE_URL } from "./local-db";
 
 export type StoredRate = { quote: string; date: string; rate_per_usd: string };
 

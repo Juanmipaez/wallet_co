@@ -6,18 +6,18 @@ import { SafeToSpendCard } from "@/components/budget/safe-to-spend-card";
 import { ToAssignCard } from "@/components/budget/to-assign-card";
 import { getBudgetView } from "@/lib/db/budget";
 import { getCardCoverage } from "@/lib/db/card-coverage";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /** The Budget screen for one month (#52). Reads the session and searchParams: render inside <Suspense>. */
 export async function BudgetOverview({
   searchParams,
-  messages: m,
 }: {
   searchParams: Promise<{ month?: string | string[] }>;
-  messages: Messages["budget"];
 }) {
   const { month } = await searchParams;
   const view = await getBudgetView(typeof month === "string" ? month : undefined);
+  // getBudgetView read the profile, so this is a cache hit.
+  const m = (await getLocaleMessages()).budget;
   // Card payments are about now: only on the current month (#56).
   const coverage = view.month === view.currentMonth ? await getCardCoverage() : null;
 

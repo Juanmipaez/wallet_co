@@ -88,6 +88,20 @@ describe("catalogs", () => {
     }
   });
 
+  it("names the system categories exactly as the signup seed does", () => {
+    // Copied from seed_default_categories in
+    // supabase/migrations/20261123200643_create_categories.sql: categoryDisplayName
+    // only translates a system category while it has this stored name.
+    expect(esCO.categories.systemNames).toEqual({
+      other_expense: "Otros gastos",
+      interest_fees: "Intereses y comisiones",
+      adjustments_out: "Ajustes",
+      other_income: "Otros ingresos",
+      savings_interest: "Rendimientos",
+      adjustments_in: "Ajustes",
+    });
+  });
+
   it("has no empty strings", () => {
     const allValues = (obj: object): string[] =>
       Object.values(obj).flatMap((v) =>

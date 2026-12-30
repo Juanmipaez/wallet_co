@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+import { categoryDisplayName } from "@/lib/categories/names";
 import { toMinor, type Minor } from "@/lib/finance/money";
 import type { Label } from "@/lib/db/labels";
 import { createClient } from "@/lib/db/server";
 import type { Database } from "@/lib/db/types";
+import { getLocale } from "@/lib/i18n/server";
 
 export type TxKind = Database["public"]["Enums"]["tx_kind"];
 
@@ -47,7 +49,7 @@ export const TRANSACTIONS_LIMIT = 200;
 const COLUMNS = `
   id, account_id, date, amount_minor, kind, note, source, created_at, transfer_group_id,
   account:accounts!inner (name, currency, color),
-  category:categories (id, name, icon, color),
+  category:categories (id, name, system_key, icon, color),
   counterpart:transfer_counterpart (account_id, amount_minor, account:accounts (name, currency)),
   labels (id, name, color),
   gmf:gmf_fee (id, amount_minor),
@@ -67,7 +69,13 @@ type TransactionRow = {
   source: string;
   created_at: string;
   account: { name: string; currency: string; color: string | null };
-  category: { id: string; name: string; icon: string | null; color: string | null } | null;
+  category: {
+    id: string;
+    name: string;
+    system_key: string | null;
+    icon: string | null;
+    color: string | null;
+  } | null;
   transfer_group_id: string | null;
   counterpart: {
     account_id: string;
@@ -79,7 +87,7 @@ type TransactionRow = {
   card_purchase: { installments: number; is_international: boolean } | null;
 };
 
-function toTransaction(row: TransactionRow): Transaction {
+function toTransaction(row: TransactionRow, locale: string): Transaction {
   return {
     id: row.id,
     accountId: row.account_id,
@@ -90,7 +98,14 @@ function toTransaction(row: TransactionRow): Transaction {
     source: row.source,
     createdAt: row.created_at,
     account: row.account,
-    category: row.category,
+    category: row.category
+      ? {
+          id: row.category.id,
+          name: categoryDisplayName(row.category.name, row.category.system_key, locale),
+          icon: row.category.icon,
+          color: row.category.color,
+        }
+      : null,
     transfer: row.transfer_group_id
       ? {
           groupId: row.transfer_group_id,
@@ -136,10 +151,13 @@ export async function listTransactions(
     .is("parent_tx_id", null);
   if (options.accountId) query = query.eq("account_id", options.accountId);
   if (options.labelId) query = query.eq("label_filter.label_id", options.labelId);
-  const { data, error } = await query.overrideTypes<TransactionRow[], { merge: false }>();
+  const [{ data, error }, locale] = await Promise.all([
+    query.overrideTypes<TransactionRow[], { merge: false }>(),
+    getLocale(),
+  ]);
   if (error) throw error;
   return {
-    transactions: data.slice(0, limit).map(toTransaction),
+    transactions: data.slice(0, limit).map((row) => toTransaction(row, locale)),
     hasMore: data.length > limit,
   };
 }
@@ -148,12 +166,15 @@ export async function listTransactions(
 export async function getTransaction(id: string): Promise<Transaction | null> {
   if (!z.uuid().safeParse(id).success) return null;
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("transactions")
-    .select(COLUMNS)
-    .eq("id", id)
-    .maybeSingle()
-    .overrideTypes<TransactionRow, { merge: false }>();
+  const [{ data, error }, locale] = await Promise.all([
+    supabase
+      .from("transactions")
+      .select(COLUMNS)
+      .eq("id", id)
+      .maybeSingle()
+      .overrideTypes<TransactionRow, { merge: false }>(),
+    getLocale(),
+  ]);
   if (error) throw error;
-  return data ? toTransaction(data) : null;
+  return data ? toTransaction(data, locale) : null;
 }

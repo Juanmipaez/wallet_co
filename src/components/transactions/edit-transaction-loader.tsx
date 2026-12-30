@@ -16,7 +16,8 @@ import { getTransaction } from "@/lib/db/transactions";
 import { parseCardSettings } from "@/lib/finance/engine-settings";
 import { formatAmountInput, formatMoney, minor } from "@/lib/finance/money";
 import { entryFromAmount } from "@/lib/finance/transactions";
-import { format, type Messages } from "@/lib/i18n";
+import { format } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 import { sortByName } from "@/lib/labels/sort";
 import { installmentDefaults } from "@/lib/transactions/installments";
 import { safeReturnPath } from "@/lib/transactions/schemas";
@@ -30,13 +31,9 @@ import { safeReturnPath } from "@/lib/transactions/schemas";
 export async function EditTransactionLoader({
   params,
   searchParams,
-  messages: m,
-  labelMessages,
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-  messages: Messages["transactions"];
-  labelMessages: Messages["labels"]["picker"];
 }) {
   const [{ id }, { from }] = await Promise.all([params, searchParams]);
   const returnTo = safeReturnPath(from);
@@ -47,6 +44,9 @@ export async function EditTransactionLoader({
     listLabels(),
     getProfilePrefs(),
   ]);
+  const messages = await getLocaleMessages();
+  const m = messages.transactions;
+  const labelMessages = messages.labels.picker;
 
   const header = (
     <div className="flex flex-col gap-1">

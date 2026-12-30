@@ -13,6 +13,7 @@ import { InstallmentsField } from "@/components/transactions/installments-field"
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_LOCALE } from "@/config/app";
 import { categorySelectOptions } from "@/lib/categories/options";
 import type { QuickAddData } from "@/lib/db/quick-add";
 import { evaluateAmount, isCalcOperator, trimTrailingOperator } from "@/lib/finance/calc";
@@ -105,7 +106,7 @@ export function QuickAddSheet({
   const [error, setError] = useState<TransactionErrorKey | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const locale = data?.locale ?? "es-CO";
+  const locale = data?.locale ?? DEFAULT_LOCALE;
   const today = data?.today ?? "";
   const effectiveDate = date ?? today;
   const accountId = data
