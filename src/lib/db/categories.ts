@@ -1,5 +1,7 @@
+import { categoryDisplayName } from "@/lib/categories/names";
 import type { CategoryKind } from "@/lib/categories/schemas";
 import { createClient } from "@/lib/db/server";
+import { getLocale } from "@/lib/i18n/server";
 
 export type Category = {
   id: string;
@@ -30,10 +32,10 @@ type CategoryRow = {
   archived_at: string | null;
 };
 
-function toCategory(row: CategoryRow): Category {
+function toCategory(row: CategoryRow, locale: string): Category {
   return {
     id: row.id,
-    name: row.name,
+    name: categoryDisplayName(row.name, row.system_key, locale),
     kind: row.kind,
     parentId: row.parent_id,
     icon: row.icon,
@@ -45,11 +47,17 @@ function toCategory(row: CategoryRow): Category {
   };
 }
 
-/** All of the signed-in user's categories (RLS), unsorted: use buildCategoryTree. */
+/**
+ * All of the signed-in user's categories (RLS), unsorted: use buildCategoryTree.
+ * System categories still named as seeded show in the user's locale (#72).
+ */
 export async function listCategories(): Promise<Category[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("categories").select(COLUMNS);
+  const [{ data, error }, locale] = await Promise.all([
+    supabase.from("categories").select(COLUMNS),
+    getLocale(),
+  ]);
   if (error) throw error;
-  return data.map(toCategory);
+  return data.map((row) => toCategory(row, locale));
 }
 

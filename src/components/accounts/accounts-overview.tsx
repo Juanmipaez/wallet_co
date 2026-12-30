@@ -7,11 +7,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { listAccounts } from "@/lib/db/accounts";
 import { getNetWorth } from "@/lib/db/net-worth";
 import { getProfilePrefs } from "@/lib/db/profile";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /** Total + active accounts + archived accounts. Reads the session: render inside <Suspense>. */
-export async function AccountsOverview({ messages: m }: { messages: Messages["accounts"] }) {
+export async function AccountsOverview() {
   const [accounts, prefs, netWorth] = await Promise.all([listAccounts(), getProfilePrefs(), getNetWorth()]);
+  const m = (await getLocaleMessages()).accounts;
   const active = accounts.filter((account) => !account.archived);
   const archived = accounts.filter((account) => account.archived);
 

@@ -8,7 +8,8 @@ import { todayInTimeZone } from "@/lib/dates";
 import { listLabels } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
 import { listTransactions } from "@/lib/db/transactions";
-import { format, type Messages } from "@/lib/i18n";
+import { format } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 import { sortByName } from "@/lib/labels/sort";
 
 /**
@@ -18,16 +19,15 @@ import { sortByName } from "@/lib/labels/sort";
  */
 export async function ActivityOverview({
   searchParams,
-  messages: m,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-  messages: Messages["transactions"];
 }) {
   const [{ label: labelParam }, labels, prefs] = await Promise.all([
     searchParams,
     listLabels(),
     getProfilePrefs(),
   ]);
+  const m = (await getLocaleMessages()).transactions;
   // Only one of the user's own labels filters; anything else shows everything.
   const activeLabel = labels.find((label) => label.id === labelParam) ?? null;
   const { transactions, hasMore } = await listTransactions(

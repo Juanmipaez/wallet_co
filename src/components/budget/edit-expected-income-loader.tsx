@@ -8,7 +8,7 @@ import { expectedIncomeOptions, getExpectedIncome } from "@/lib/db/expected-inco
 import { getProfilePrefs } from "@/lib/db/profile";
 import { monthOf } from "@/lib/finance/budget";
 import { formatAmountInput } from "@/lib/finance/money";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /**
  * Edit or cancel an item of expected income (#54). Only pending items can be
@@ -18,13 +18,12 @@ import type { Messages } from "@/lib/i18n";
 export async function EditExpectedIncomeLoader({
   params,
   searchParams,
-  messages: m,
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-  messages: Messages["budget"]["expected"];
 }) {
   const [{ id }, { month: requested }, prefs] = await Promise.all([params, searchParams, getProfilePrefs()]);
+  const m = (await getLocaleMessages()).budget.expected;
   const month = monthParam(requested, monthOf(todayInTimeZone(new Date(), prefs.timezone)));
   const back = `/budget?month=${month}`;
   const item = await getExpectedIncome(id);

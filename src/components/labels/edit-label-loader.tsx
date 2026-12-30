@@ -2,20 +2,20 @@ import { DeleteLabelButton } from "@/components/labels/delete-label-button";
 import { LabelForm } from "@/components/labels/label-form";
 import { BackLink } from "@/components/shell/back-link";
 import { listLabelsWithUsage } from "@/lib/db/labels";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 import { toLabelColor } from "@/lib/labels/schemas";
 
 /** Edit form for one label, plus delete. Render inside <Suspense>. */
 export async function EditLabelLoader({
   params,
-  messages: m,
 }: {
   params: Promise<{ id: string }>;
-  messages: Messages["labels"];
 }) {
   const { id } = await params;
   // The list is small, and it carries the use count the delete warning needs.
-  const label = (await listLabelsWithUsage()).find((candidate) => candidate.id === id);
+  const [labels, messages] = await Promise.all([listLabelsWithUsage(), getLocaleMessages()]);
+  const label = labels.find((candidate) => candidate.id === id);
+  const m = messages.labels;
 
   const header = (
     <div className="flex flex-col gap-1">

@@ -8,7 +8,7 @@ import { DeleteCategoryButton } from "@/components/categories/delete-category-bu
 import { buttonVariants } from "@/components/ui/button";
 import { parentCandidates, toCategoryColor, toCategoryIcon } from "@/lib/categories/options";
 import { listCategories } from "@/lib/db/categories";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /** System categories that invite the user to create their own (option (a) in #18). */
 const OTHER_KEYS = new Set(["other_expense", "other_income"]);
@@ -20,14 +20,13 @@ const OTHER_KEYS = new Set(["other_expense", "other_income"]);
  */
 export async function EditCategoryLoader({
   params,
-  messages: m,
 }: {
   params: Promise<{ id: string }>;
-  messages: Messages["categories"];
 }) {
   const { id } = await params;
   // One query: the category, its children and the parent options all come from the list.
   const categories = await listCategories();
+  const m = (await getLocaleMessages()).categories;
   const category = categories.find((candidate) => candidate.id === id);
 
   if (!category) {

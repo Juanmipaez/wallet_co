@@ -4,7 +4,8 @@ import { reconcileReturnPath } from "@/lib/accounts/reconcile-due";
 import { FROM_HOME } from "@/lib/budget/month-param";
 import { getAccount } from "@/lib/db/accounts";
 import { getProfilePrefs } from "@/lib/db/profile";
-import { format, type Messages } from "@/lib/i18n";
+import { format } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /**
  * Reconcile page for one account (#41). With `?from=home` (#63) its back
@@ -14,17 +15,16 @@ import { format, type Messages } from "@/lib/i18n";
 export async function ReconcileLoader({
   params,
   searchParams,
-  messages,
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-  messages: Messages["accountDetail"];
 }) {
   const [{ id }, { from }] = await Promise.all([params, searchParams]);
-  const m = messages.reconcile;
   // Opened from Home (#63): go back there, not to the account.
   const fromHome = from === FROM_HOME;
   const [account, prefs] = await Promise.all([getAccount(id), getProfilePrefs()]);
+  const messages = (await getLocaleMessages()).accountDetail;
+  const m = messages.reconcile;
 
   if (!account || account.archived) {
     return (

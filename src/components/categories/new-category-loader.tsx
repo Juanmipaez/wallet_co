@@ -3,7 +3,8 @@ import { CategoryForm } from "@/components/categories/category-form";
 import { parentCandidates, toCategoryColor, toCategoryIcon } from "@/lib/categories/options";
 import { isCategoryKind } from "@/lib/categories/schemas";
 import { listCategories } from "@/lib/db/categories";
-import { format, type Messages } from "@/lib/i18n";
+import { format } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 
 /**
  * New-category form. `?kind=` preselects expense/income; `?parent=<id>` starts a
@@ -12,13 +13,12 @@ import { format, type Messages } from "@/lib/i18n";
  */
 export async function NewCategoryLoader({
   searchParams,
-  messages: m,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-  messages: Messages["categories"];
 }) {
   const { kind: kindParam, parent: parentParam } = await searchParams;
   const categories = await listCategories();
+  const m = (await getLocaleMessages()).categories;
   const parentOptions = parentCandidates(categories, null);
   const parent = categories.find(
     (category) =>

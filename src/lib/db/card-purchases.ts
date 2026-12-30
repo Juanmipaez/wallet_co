@@ -1,12 +1,14 @@
 import { cache } from "react";
 import { z } from "zod";
 
+import { categoryDisplayName } from "@/lib/categories/names";
 import { addDays } from "@/lib/finance/dates";
 import { D } from "@/lib/finance/decimal";
 import { MAX_INSTALLMENTS } from "@/lib/finance/engine-settings";
 import { toMinor } from "@/lib/finance/money";
 import type { CardPurchase } from "@/lib/finance/statement";
 import { createClient } from "@/lib/db/server";
+import { getLocale } from "@/lib/i18n/server";
 
 /** A card purchase for the card's page: the engine's input plus what to show. */
 export type CardPurchaseRow = CardPurchase & {
@@ -20,7 +22,7 @@ type Row = {
   date: string;
   amount_minor: string;
   note: string | null;
-  category: { name: string; icon: string | null; color: string | null } | null;
+  category: { name: string; system_key: string | null; icon: string | null; color: string | null } | null;
   card_purchase: { installments: number; rate_ea_at_purchase: string | null } | null;
 };
 
@@ -46,7 +48,7 @@ export const listCardPurchases = cache(async (accountId: string, today: string):
       .from("transactions")
       .select(
         `id, date, amount_minor::text, note,
-         category:categories (name, icon, color),
+         category:categories (name, system_key, icon, color),
          card_purchase:card_purchases (installments, rate_ea_at_purchase::text)`,
       )
       .eq("account_id", accountId)
@@ -61,6 +63,7 @@ export const listCardPurchases = cache(async (accountId: string, today: string):
     if (data.length < PAGE_SIZE) break;
   }
 
+  const locale = await getLocale();
   return rows.map((row) => ({
     id: row.id,
     date: row.date,
@@ -70,6 +73,12 @@ export const listCardPurchases = cache(async (accountId: string, today: string):
     installments: row.card_purchase?.installments ?? 1,
     rateEa: row.card_purchase?.rate_ea_at_purchase ? new D(row.card_purchase.rate_ea_at_purchase) : null,
     note: row.note,
-    category: row.category,
+    category: row.category
+      ? {
+          name: categoryDisplayName(row.category.name, row.category.system_key, locale),
+          icon: row.category.icon,
+          color: row.category.color,
+        }
+      : null,
   }));
 });

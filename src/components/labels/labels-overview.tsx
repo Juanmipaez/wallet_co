@@ -6,12 +6,13 @@ import { BackLink } from "@/components/shell/back-link";
 import { buttonVariants } from "@/components/ui/button";
 import { listLabelsWithUsage } from "@/lib/db/labels";
 import { getProfilePrefs } from "@/lib/db/profile";
-import type { Messages } from "@/lib/i18n";
+import { getLocaleMessages } from "@/lib/i18n/server";
 import { sortByName } from "@/lib/labels/sort";
 
 /** Settings › Labels: every label with its use count. Reads the session: render inside <Suspense>. */
-export async function LabelsOverview({ messages: m }: { messages: Messages["labels"] }) {
+export async function LabelsOverview() {
   const [labels, prefs] = await Promise.all([listLabelsWithUsage(), getProfilePrefs()]);
+  const m = (await getLocaleMessages()).labels;
 
   return (
     <div className="flex flex-col gap-6 py-6">

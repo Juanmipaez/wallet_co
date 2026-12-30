@@ -6,17 +6,19 @@ import { navKeyForPath, SETTINGS_HREF } from "@/lib/nav";
 
 /**
  * Sticky header with the current section's title and the Settings button.
- * `pathname` is null in the instant fallback, before the current URL is known.
+ * `pathname` is null in the instant fallback, before the current URL is known;
+ * `messages` is null there too, before the user's language is known (#72):
+ * no text then, and the Settings button is inert until the real one streams in.
  */
 export function AppHeader({
   messages: m,
   pathname,
 }: {
-  messages: Messages["nav"];
+  messages: Messages["nav"] | null;
   pathname: string | null;
 }) {
   const key = pathname === null ? null : navKeyForPath(pathname);
-  const title = key === null ? "" : m[key];
+  const title = key === null || m === null ? "" : m[key];
   const onSettings = key === "settings";
 
   return (
@@ -25,7 +27,9 @@ export function AppHeader({
         <h1 className="font-heading text-lg font-semibold tracking-tight">{title}</h1>
         <Link
           href={SETTINGS_HREF}
-          aria-label={m.settings}
+          aria-label={m?.settings}
+          aria-hidden={m === null || undefined}
+          tabIndex={m === null ? -1 : undefined}
           aria-current={onSettings ? "page" : undefined}
           className={`flex size-11 items-center justify-center rounded-lg transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 ${
             onSettings ? "text-foreground" : "text-muted-foreground"

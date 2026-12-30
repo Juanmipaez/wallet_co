@@ -39,7 +39,7 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 | Budget | "Plan & track" monthly budget (§9): assign received income, expected income items, category progress, safe-to-spend, card coverage check. |
 | Dashboard | Net worth (base currency), accounts by group, budget summary, upcoming card due dates. |
 | PWA | Manifest, icons, standalone display, dark mode, iOS safe areas. iOS splash screens (one startup image per device size) in M4. |
-| i18n | UI strings in `es-CO` (default) and `en`. Number/date formatting by locale. |
+| i18n | UI strings in `es-CO` (default) and `en`. Number/date formatting by locale. *As built (#72, ADR 0015):* every signed-in screen, the shell (header, tab bar, quick-add) and `<html lang>` follow `profiles.locale`, read per request inside `<Suspense>` (the shell's instant fallback has no text). Login and the welcome step are `es-CO` (no profile locale yet; #73 adds the choice). Server-action and validation errors are catalog keys. Money, dates and sorting format by the profile locale; amounts are **typed** es-CO style in every locale (`1.234,56`, `25k`), and the number pad's decimal key is `,` (locale-aware input is a follow-up). System categories show in the user's language until renamed (§5.2). |
 | Legal | Privacy policy + terms page (Ley 1581 de 2012). Account deletion that wipes all user data. *As built (#77):* `/privacy` and `/terms` (Spanish, binding) and `/privacy/en`, `/terms/en` (English translation), public to everyone (§10); linked from login ("Al continuar aceptas…", the consent Ley 1581 asks for before collecting data) and Settings. *As built (#78):* Settings › "Eliminar cuenta" deletes the user and all their data (§10, ADR 0014). |
 
 ### 3.2 Explicitly out of v1 (roadmap)
@@ -123,6 +123,10 @@ categories          (name, kind ('income'|'expense'), parent_id null, icon, colo
 --             savings_interest, adjustments_in, other_income (income).
 -- "Otros gastos"/"Otros ingresos" are system rows so they always exist as the
 -- fallback category (e.g. for transactions whose category is deleted).
+-- Names are user data, seeded in es-CO. A system row whose name is still its
+-- default (in any catalog: "Otros gastos" or "Other expenses") shows in the
+-- user's locale (`categories.systemNames`); once renamed it shows as stored
+-- (#72, ADR 0015). Seeded user categories (Mercado, Transporte…) stay as stored.
 
 labels              (name, color)  unique (user_id, lower(name))
 -- Name stored trimmed, 1–30 characters. color null = not chosen yet (labels
@@ -428,7 +432,7 @@ Target: amount + category + save = **3 taps** for the common case.
 - Bottom tab bar on mobile: Home · Accounts · Budget · Activity. Settings in the header.
 - Dark mode by default following the system. Large, legible numbers. Money in tabular figures.
 - Motion: subtle (sheet slides, number ticks), respect `prefers-reduced-motion`.
-- Amounts formatted by locale: `es-CO` → `$ 1.234.567` (hide cents for COP unless non-zero).
+- Amounts formatted by locale: `es-CO` → `$ 1.234.567`, `en` → `COP 1,234,567` (hide cents for COP unless non-zero).
 
 ### 8.3 Key screens
 

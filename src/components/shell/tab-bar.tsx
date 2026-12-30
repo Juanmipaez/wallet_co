@@ -20,18 +20,20 @@ const ICONS: Record<Tab["key"], LucideIcon> = {
 /**
  * Bottom tab bar on phones (above the iPhone home indicator); a left side
  * rail from md (768 px) up. `pathname` is null in the instant fallback, before
- * the current URL is known (then no tab is highlighted).
+ * the current URL is known (then no tab is highlighted). `messages` is null
+ * there too, before the user's language is known (#72): labels are blank
+ * placeholders of the same height, so nothing shows in the wrong language.
  */
 export function TabBar({
   messages: m,
   pathname,
 }: {
-  messages: Messages["nav"];
+  messages: Messages["nav"] | null;
   pathname: string | null;
 }) {
   return (
     <nav
-      aria-label={m.label}
+      aria-label={m?.label}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:inset-x-auto md:top-0 md:left-0 md:w-24 md:border-t-0 md:border-r md:pt-[max(env(safe-area-inset-top),1rem)] md:pb-0 md:pl-[env(safe-area-inset-left)]"
     >
       <ul className="mx-auto grid max-w-md grid-cols-4 md:flex md:max-w-none md:flex-col md:gap-2">
@@ -48,7 +50,7 @@ export function TabBar({
                 }`}
               >
                 <Icon className="size-6" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
-                {m[tab.key]}
+                {m ? m[tab.key] : <span className="invisible" aria-hidden>{"\u00a0"}</span>}
               </Link>
             </li>
           );

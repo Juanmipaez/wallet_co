@@ -13,9 +13,6 @@ export const en = {
     activity: "Activity",
     settings: "Settings",
   },
-  placeholder: {
-    comingSoon: "This section arrives in {milestone}.",
-  },
   settings: {
     signOut: "Sign out",
     signedInAs: "Signed in as {email}",
@@ -185,6 +182,14 @@ export const en = {
     archivedSection: "Archived",
     system: "System",
     fixed: "Fixed",
+    systemNames: {
+      other_expense: "Other expenses",
+      interest_fees: "Interest and fees",
+      adjustments_out: "Adjustments",
+      other_income: "Other income",
+      savings_interest: "Interest earned",
+      adjustments_in: "Adjustments",
+    },
     form: {
       newTitle: "New category",
       newSubTitle: "New subcategory in {parent}",
