@@ -2,8 +2,9 @@
 // DRAFT: legal text pending the owner's review. This Spanish version is the
 // binding one; en.ts is a translation and must keep the same structure.
 //
-// Placeholders: {app} app name, {email} contact email (a mailto link),
-// {privacy} / {terms} links to the other page.
+// Placeholders: {app} app name, {privacy} / {terms} links to the other page.
+// Contact channel: replying to the sign-in code email, which comes from the
+// owner's Gmail (ADR 0006), so no address is written in the repo.
 export const legalEsCO = {
   back: "Volver a {app}",
   switchLanguage: "Read in English",
@@ -22,7 +23,7 @@ export const legalEsCO = {
         title: "Responsable del tratamiento",
         body: [
           "El responsable de tus datos personales es {app}, con domicilio en Colombia.",
-          "Para cualquier pregunta o solicitud sobre tus datos, escríbenos a {email}.",
+          "Para cualquier pregunta o solicitud sobre tus datos, responde al correo con el que te llega el código de acceso: esas respuestas nos llegan a nosotros.",
         ],
       },
       {
@@ -105,10 +106,10 @@ export const legalEsCO = {
       {
         title: "Cómo ejercer tus derechos",
         body: [
-          "Puedes ver y corregir casi todos tus datos directamente en la app. Para cualquier otra solicitud, escríbenos a {email} desde el correo de tu cuenta y cuéntanos qué necesitas.",
+          "Puedes ver y corregir casi todos tus datos directamente en la app. Para cualquier otra solicitud, responde desde el correo de tu cuenta al correo con tu código de acceso y cuéntanos qué necesitas.",
           "Consultas (por ejemplo, saber qué datos tenemos): te respondemos en máximo 10 días hábiles. Si necesitamos más tiempo te avisamos el motivo, y respondemos en máximo 5 días hábiles más.",
           "Reclamos (corregir, borrar o revocar la autorización): te respondemos en máximo 15 días hábiles. Si necesitamos más tiempo te avisamos el motivo, y respondemos en máximo 8 días hábiles más.",
-          "Borrar tu cuenta elimina de forma definitiva tu perfil y todos tus datos financieros. Mientras llega la opción de hacerlo desde Ajustes, pídelo escribiendo a {email}.",
+          "Borrar tu cuenta elimina de forma definitiva tu perfil y todos tus datos financieros. Mientras llega la opción de hacerlo desde Ajustes, pídelo respondiendo a ese mismo correo.",
           "Si no quedas satisfecho con nuestra respuesta, puedes acudir a la SIC.",
         ],
       },
@@ -177,7 +178,7 @@ export const legalEsCO = {
         title: "Ley aplicable y cambios",
         body: [
           "Estos términos se rigen por las leyes de Colombia. Si los cambiamos de forma importante, te avisaremos en la app o por correo antes de que el cambio aplique.",
-          "¿Preguntas? Escríbenos a {email}.",
+          "¿Preguntas? Responde al correo con tu código de acceso.",
         ],
       },
     ],

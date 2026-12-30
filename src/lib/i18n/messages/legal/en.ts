@@ -20,7 +20,7 @@ export const legalEn = {
         title: "Who is responsible for your data",
         body: [
           "The party responsible for your personal data is {app}, based in Colombia.",
-          "For any question or request about your data, write to {email}.",
+          "For any question or request about your data, reply to the email that brings your sign-in code: those replies reach us.",
         ],
       },
       {
@@ -103,10 +103,10 @@ export const legalEn = {
       {
         title: "How to exercise your rights",
         body: [
-          "You can see and correct almost all your data right in the app. For anything else, write to {email} from your account's email and tell us what you need.",
+          "You can see and correct almost all your data right in the app. For anything else, reply from your account's email to the email with your sign-in code and tell us what you need.",
           "Queries (for example, what data we hold): we answer within 10 business days at most. If we need more time we'll tell you why, and answer within 5 more business days at most.",
           "Claims (correct, delete or revoke your authorization): we answer within 15 business days at most. If we need more time we'll tell you why, and answer within 8 more business days at most.",
-          "Deleting your account permanently removes your profile and all your financial data. Until you can do it from Settings, ask for it by writing to {email}.",
+          "Deleting your account permanently removes your profile and all your financial data. Until you can do it from Settings, ask for it by replying to that same email.",
           "If you're not satisfied with our answer, you can go to the SIC.",
         ],
       },
@@ -175,7 +175,7 @@ export const legalEn = {
         title: "Governing law and changes",
         body: [
           "These terms are governed by the laws of Colombia. If we change them in an important way, we'll let you know in the app or by email before the change applies.",
-          "Questions? Write to {email}.",
+          "Questions? Reply to the email with your sign-in code.",
         ],
       },
     ],

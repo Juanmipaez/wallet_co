@@ -498,7 +498,7 @@ Per month $m$, all values in base currency:
 - Account deletion deletes all rows (cascade) and the auth user.
 - No third-party analytics with financial data. Error reporting must scrub amounts and notes.
 - Privacy policy in Spanish referencing Ley 1581 de 2012 (habeas data).
-  - *As built (#77):* the proxy lets everyone, signed in or not, open `/privacy`, `/terms` and their `/en` versions (`isPublicPage` in `src/lib/auth/routes.ts`). The text lives in `src/lib/i18n/messages/legal/`. It names `wallet_co` as the responsible party, with `LEGAL_CONTACT_EMAIL` (`src/config/app.ts`) for requests, and lists the processors and where their servers are: Supabase (us-east-1), Vercel (US) and Gmail SMTP (sign-in codes). Because those servers are in the US, it also covers the international transfer. It states the Ley 1581 deadlines: 10 business days for queries, 15 for claims. Until #78 ships, account deletion is requested by email.
+  - *As built (#77):* the proxy lets everyone, signed in or not, open `/privacy`, `/terms` and their `/en` versions (`isPublicPage` in `src/lib/auth/routes.ts`). The text lives in `src/lib/i18n/messages/legal/`. It names `wallet_co` as the responsible party, with no personal details. Requests go by replying to the sign-in code email, which comes from the owner's Gmail (ADR 0006), so no address is written in the repo. It lists the processors and where their servers are: Supabase (us-east-1), Vercel (US) and Gmail SMTP (sign-in codes). Because those servers are in the US, it also covers the international transfer. It states the Ley 1581 deadlines: 10 business days for queries, 15 for claims. Until #78 ships, account deletion is requested the same way.
 
 ## 11. Glossary (Colombian finance terms)
 

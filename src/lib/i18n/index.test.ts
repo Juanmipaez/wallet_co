@@ -76,6 +76,18 @@ describe("catalogs", () => {
     expect(keysOf(en).sort()).toEqual(keysOf(esCO).sort());
   });
 
+  it("uses only the placeholders the legal pages fill in", () => {
+    // LegalText fills {app}, {privacy} and {terms}; anything else would show as raw text.
+    const strings = (value: unknown): string[] =>
+      typeof value === "string"
+        ? [value]
+        : Object.values(value as object).flatMap((v: unknown) => strings(v));
+    for (const catalog of [esCO, en]) {
+      const used = strings(catalog.legal).flatMap((text) => text.match(/\{\w+\}/g) ?? []);
+      expect(new Set(used)).toEqual(new Set(["{app}", "{privacy}", "{terms}"]));
+    }
+  });
+
   it("has no empty strings", () => {
     const allValues = (obj: object): string[] =>
       Object.values(obj).flatMap((v) =>
