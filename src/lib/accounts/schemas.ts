@@ -34,6 +34,18 @@ export const ACCOUNT_COLORS = [
 
 export const ACCOUNT_NAME_MAX_LENGTH = 60;
 
+/**
+ * Any #rrggbb color, like the column check: the swatches above, or the color
+ * of the institution preset the account started from (#74).
+ */
+export const accountColorSchema = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/)
+  .transform((color) => color.toLowerCase());
+
+/** An `institution_presets.code`, same rule as the column check (#74). */
+export const presetCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{1,29}$/);
+
 export type AccountErrorKey = keyof Messages["accounts"]["form"]["errors"];
 
 const dayCountInput = z.enum(["365", "360"]);
@@ -184,10 +196,12 @@ const accountFormSchema = z.object({
   currency: z.enum(SUPPORTED_CURRENCIES),
   amount: z.string(),
   openingDate: z.string(),
-  color: z.enum(ACCOUNT_COLORS),
+  color: accountColorSchema,
   engine: engineFormSchema,
   /** "Esta cuenta cobra el 4×1000": the opposite of gmf_exempt. */
   paysGmf: z.boolean(),
+  /** The preset the form was filled from, if any. Saved on create only. */
+  presetCode: presetCodeSchema.nullable().default(null),
 });
 
 export type AccountFormInput = z.input<typeof accountFormSchema>;
@@ -199,10 +213,12 @@ export type AccountFormData = {
   /** Signed: negative for debts (cards, loans). */
   openingBalance: Minor;
   openingDate: string;
-  color: (typeof ACCOUNT_COLORS)[number];
+  /** Lower-case #rrggbb. */
+  color: string;
   engineSettings: EngineSettingsJson;
   /** True unless the account can pay GMF (COP savings, checking, wallet) and the user said it does. */
   gmfExempt: boolean;
+  presetCode: string | null;
 };
 
 /**
@@ -227,7 +243,8 @@ export function parseAccountForm(
     const nameFailed = parsed.error.issues.some((issue) => issue.path[0] === "name");
     return { ok: false, error: nameFailed ? "invalidName" : "generic" };
   }
-  const { name, type, currency, amount, openingDate, color, engine, paysGmf } = parsed.data;
+  const { name, type, currency, amount, openingDate, color, engine, paysGmf, presetCode } =
+    parsed.data;
 
   const typed = amount.trim() === "" ? minor(0n) : parseTypedBalance(amount, currency);
   if (typed === null) return { ok: false, error: "invalidAmount" };
@@ -246,6 +263,7 @@ export function parseAccountForm(
       color,
       engineSettings: engineSettings.data,
       gmfExempt: !(paysGmf && gmfCanApply(type, currency)),
+      presetCode,
     },
   };
 }

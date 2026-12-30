@@ -19,9 +19,10 @@ export async function signUp(page: Page, request: APIRequestContext, email: stri
 }
 
 /**
- * Signs up a brand-new user and completes the welcome step with the
- * defaults (the browser's language, base currency COP). Expects an es-CO
- * browser, the projects' default. `name` is what the home greeting shows.
+ * Signs up a brand-new user, completes the welcome step with the defaults
+ * (the browser's language, base currency COP) and skips the first-accounts
+ * step (#74), ending on Home with no accounts. Expects an es-CO browser, the
+ * projects' default. `name` is what the home greeting shows.
  */
 export async function signUpAndOnboard(
   page: Page,
@@ -35,4 +36,12 @@ export async function signUpAndOnboard(
   await nameField.fill(name);
   await page.getByRole("button", { name: m.welcome.submit }).click();
   await expect(nameField).toBeHidden();
+  await skipPresetAccounts(page);
+}
+
+/** The first-accounts step after the welcome screen (#74): "skip for now", then Home. */
+export async function skipPresetAccounts(page: Page, messages = m): Promise<void> {
+  await expect(page.getByRole("heading", { name: messages.welcomeAccounts.title })).toBeVisible();
+  await page.getByRole("link", { name: messages.welcomeAccounts.skip }).click();
+  await page.waitForURL((url) => url.pathname === "/");
 }

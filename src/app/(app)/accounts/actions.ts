@@ -16,6 +16,7 @@ import {
   type RateFormInput,
   type ReconcileErrorKey,
 } from "@/lib/accounts/schemas";
+import { accountInsertRow } from "@/lib/db/accounts";
 import { dbBigint, dbNumeric } from "@/lib/db/amounts";
 import { createClient } from "@/lib/db/server";
 import { ACCOUNT_TYPES } from "@/lib/finance/accounts";
@@ -28,21 +29,11 @@ export async function createAccount(
 ): Promise<ActionResult<never, AccountErrorKey>> {
   const parsed = parseAccountForm(input);
   if (!parsed.ok) return parsed;
-  const { name, type, currency, openingBalance, openingDate, color, engineSettings, gmfExempt } =
-    parsed.data;
 
   const supabase = await createClient();
-  // user_id comes from its default (auth.uid()); RLS checks it.
-  const { error } = await supabase.from("accounts").insert({
-    name,
-    type,
-    currency,
-    color,
-    opening_balance_minor: dbBigint(openingBalance),
-    opening_date: openingDate,
-    engine_settings: engineSettings,
-    gmf_exempt: gmfExempt,
-  });
+  // user_id comes from its default (auth.uid()); RLS checks it. An unknown
+  // preset code fails the foreign key (23503): a generic error.
+  const { error } = await supabase.from("accounts").insert(accountInsertRow(parsed.data));
   if (error) return { ok: false, error: "generic" };
 
   redirect(ACCOUNTS_PATH);

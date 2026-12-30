@@ -154,6 +154,17 @@ describe("resolveRouteAccess", () => {
     }
   });
 
+  it("lets onboarded users open the first-accounts step after the welcome screen (#74)", () => {
+    expect(resolveRouteAccess("/welcome/accounts", "", ONBOARDED)).toEqual({ action: "allow" });
+  });
+
+  it("keeps new users on /welcome until the welcome step is done", () => {
+    expect(resolveRouteAccess("/welcome/accounts", "", NEW_USER)).toEqual({
+      action: "redirect",
+      to: "/welcome",
+    });
+  });
+
   it("lets onboarded users open app routes", () => {
     expect(resolveRouteAccess("/", "", ONBOARDED)).toEqual({ action: "allow" });
     expect(resolveRouteAccess("/accounts", "", ONBOARDED)).toEqual({ action: "allow" });

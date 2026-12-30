@@ -1,5 +1,10 @@
 export const LOGIN_PATH = "/login";
 export const WELCOME_PATH = "/welcome";
+/**
+ * The optional step after the welcome screen (#74): first accounts from bank
+ * presets. The user is already onboarded there, so leaving it never traps them.
+ */
+export const WELCOME_ACCOUNTS_PATH = "/welcome/accounts";
 export const PRIVACY_PATH = "/privacy";
 export const TERMS_PATH = "/terms";
 

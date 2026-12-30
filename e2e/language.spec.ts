@@ -5,7 +5,7 @@ import { format } from "@/lib/i18n";
 
 import { m as es, mEn as en } from "./helpers/messages";
 import { expectEnglishShell, expectSpanishShell } from "./helpers/shell";
-import { signUp, signUpAndOnboard } from "./helpers/sign-up";
+import { signUp, signUpAndOnboard, skipPresetAccounts } from "./helpers/sign-up";
 
 // Throwaway users: switching the shared user's language would break the
 // other specs running in parallel.
@@ -45,6 +45,8 @@ test.describe("welcome step in an English browser", () => {
     await pickLanguage(page, en.languages.en);
     await page.getByLabel(en.welcome.nameLabel).fill("Ada");
     await page.getByRole("button", { name: en.welcome.submit }).click();
+    // The first-accounts step (#74) is in the language just picked.
+    await skipPresetAccounts(page, en);
     await expect(
       page.getByRole("heading", { name: format(en.home.greeting, { name: "Ada" }) }),
     ).toBeVisible();

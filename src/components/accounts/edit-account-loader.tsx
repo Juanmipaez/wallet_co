@@ -47,9 +47,12 @@ export async function EditAccountLoader({
               account.currency,
             ),
             openingDate: account.openingDate,
-            color: ACCOUNT_COLORS.find((color) => color === account.color) ?? ACCOUNT_COLORS[0],
+            // A preset's color (#74) isn't a swatch: the form offers it as one.
+            color: account.color ?? ACCOUNT_COLORS[0],
             engine: engineFormValues(account.type, account.engineSettings, account.currency),
             paysGmf: !account.gmfExempt,
+            // Editing never changes which preset the account started from.
+            presetCode: null,
           }}
         />
         <ArchiveAccountButton

@@ -1,3 +1,4 @@
 -- Local dev seed, applied by `supabase db reset`.
--- Institution presets and the demo user's sample data arrive with their tables (M1).
+-- The demo user's sample data arrives with its tables. Institution presets are
+-- seeded by their migration (#74), since production needs them too.
 -- Made-up data only: never real statements, balances or account numbers.

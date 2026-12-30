@@ -4,13 +4,17 @@ import { redirect } from "next/navigation";
 
 import type { ActionResult } from "@/lib/action-result";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { WELCOME_ACCOUNTS_PATH } from "@/lib/auth/routes";
 import { createClient } from "@/lib/db/server";
 import type { Messages } from "@/lib/i18n";
 import { onboardingSchema, type OnboardingInput } from "@/lib/profile/schemas";
 
 export type WelcomeErrorKey = keyof Messages["welcome"]["errors"];
 
-/** Saves the welcome step to the profile, marks the user onboarded, and goes home. */
+/**
+ * Saves the welcome step to the profile, marks the user onboarded, and goes
+ * on to the optional first-accounts step (#74).
+ */
 export async function completeOnboarding(
   input: OnboardingInput,
 ): Promise<ActionResult<never, WelcomeErrorKey>> {
@@ -43,5 +47,5 @@ export async function completeOnboarding(
   // Get a new access token that carries the flag, so the proxy lets the user in now.
   await supabase.auth.refreshSession();
 
-  redirect("/");
+  redirect(WELCOME_ACCOUNTS_PATH);
 }

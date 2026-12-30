@@ -24,8 +24,8 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 | Area | Feature |
 |---|---|
 | Auth | Supabase Auth: Google OAuth + email one-time code (6 digits, typed in the app; the email also has a fallback link). No passwords. See ADR 0005. Sign-ups are open to anyone: no invite code (#89, ADR 0013; the invite gate from #76 was removed). |
-| Onboarding | **M1:** one welcome screen after the first sign-in: name and base currency (COP, USD, EUR; default COP); timezone detected from the browser (fallback America/Bogota). **M4:** language choice (once the whole UI is translated), first accounts from presets, default categories. *As built (#73):* the welcome step starts with a language picker (Español / English), defaulting to the browser's `Accept-Language` (any `es-*` → `es-CO`, any `en-*` → `en`, else `es-CO`). Picking one switches the whole screen at once, and it is saved to `profiles.locale` with the rest of the step. Settings › Idioma changes it later: one tap saves it (server action, zod-validated) and the whole app re-renders in the new language, still signed in. |
-| Accounts | All types (§5.2). Any currency. Archive (soft delete). Reorder. Optional institution preset for logo/color. |
+| Onboarding | **M1:** one welcome screen after the first sign-in: name and base currency (COP, USD, EUR; default COP); timezone detected from the browser (fallback America/Bogota). **M4:** language choice (once the whole UI is translated), first accounts from presets, default categories. *As built (#73):* the welcome step starts with a language picker (Español / English), defaulting to the browser's `Accept-Language` (any `es-*` → `es-CO`, any `en-*` → `en`, else `es-CO`). Picking one switches the whole screen at once, and it is saved to `profiles.locale` with the rest of the step. Settings › Idioma changes it later: one tap saves it (server action, zod-validated) and the whole app re-renders in the new language, still signed in. *As built (#74):* saving the welcome step goes on to an optional step, `/welcome/accounts` ("Agrega tus cuentas"): the presets (§5.2) are listed by institution with their products as checkboxes. A ticked product asks for today's balance ("cuánto tienes" / "cuánto debes" for cards), and a card also for its día de corte and día límite, because a card without them isn't set up (§5.3). "Crear cuentas" validates every account with the account form's rules and inserts them all in one statement, in COP, opened today, named after the institution (plus the type when it has several: "BBVA Tarjeta de crédito"). "Omitir por ahora" goes home. The user is already onboarded at that point, so leaving the step never blocks the app. Default categories were already seeded at sign-up (M1). |
+| Accounts | All types (§5.2). Any currency. Archive (soft delete). Reorder. Optional institution preset for logo/color. *As built (#74):* the new-account form starts with "Empezar desde un banco": picking an institution (then one of its products, if it has several) fills in name, type, currency, color and engine settings, keeping the typed balance and date. Everything stays editable; "Ninguno" forgets the preset and keeps the fields. The account stores `preset_code` and the preset's color, which the color picker offers as an extra swatch. No preset has a logo yet (`logo_url` null), so accounts keep their type icon. |
 | Transactions | Expense, income, transfer (same- and cross-currency), adjustment, engine-generated (interest, fee, installment interest). Edit, delete, duplicate. Notes. |
 | Categories | User-defined, kind `income` or `expense`, two levels (parent → child). Icon + color. Seeded defaults. |
 | Labels | Free-form, many per transaction. Filter and report by label. |
@@ -255,6 +255,17 @@ fx_rates            (date date, quote char(3), rate_per_usd numeric(20,10),  -- 
 --   with that rate's own date (older = no rate that day), as text.
 
 institution_presets (code pk, name, country, color, logo_url, defaults jsonb)  -- global
+-- As built (#74): plus sort_order, created_at, updated_at. No id/user_id: one
+--   global row per institution. Signed-in users read; nobody writes from the
+--   app. The rows are seeded by the migration (production needs them), so a
+--   preset changes only through a new migration. Seeded: bancolombia, nu, bbva,
+--   nequi, davivienda (country CO → accounts in COP), logo_url null.
+-- defaults = { "products": [{ "type": account_type, "engine_settings": {…} }] },
+--   one product per type, parsed by zod in src/lib/presets/schemas.ts against
+--   §5.3; an invalid row is not offered. Presets never carry interest rates
+--   (they change too often; the user adds them in account_rates) nor
+--   per-customer card fields (statement/due days, credit limit, last 4).
+-- accounts.preset_code references institution_presets(code), on delete set null.
 ```
 
 ### 5.3 `engine_settings` per account type (zod-validated)
@@ -282,6 +293,7 @@ cash | loan | cdt | investment | other: {}
 - Schemas and parsers: `src/lib/finance/engine-settings.ts`. Unknown keys are dropped; invalid interest settings read as the defaults (interest off) and invalid card settings as "not set up", so the engines never post from bad JSON.
 - A card needs only the two days; the account form requires them. Changing an account's type saves the new type's settings (the old ones are dropped).
 - Money and rates in this JSON are strings, never numbers (§5.1).
+- A preset's product (§5.2, #74) may set: for savings, checking and wallets, both fields; for cards, only `default_installments`, `default_installments_international`, `interest_day_count` and `interest_count_inclusive`. Anything else is dropped. Seeded values: Nu savings `interest_enabled: true` (§6.2, cajitas pay daily interest), BBVA card 12 / 36 installments (above); everything else is the defaults.
 
 ## 6. Finance engine (`src/lib/finance`)
 

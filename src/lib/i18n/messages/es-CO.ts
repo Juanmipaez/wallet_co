@@ -99,6 +99,22 @@ export const esCO = {
       generic: "No pudimos guardar. Intenta de nuevo.",
     },
   },
+  welcomeAccounts: {
+    title: "Agrega tus cuentas",
+    subtitle: "Marca dónde tienes tu plata y cuánto tienes hoy. Lo demás lo ajustas después.",
+    balance: "¿Cuánto tienes hoy?",
+    debt: "¿Cuánto debes hoy?",
+    statementDay: "Día de corte",
+    dueDay: "Día límite de pago",
+    cardHint: "Están en tu extracto. Sin ellos la app no puede calcular la tarjeta.",
+    otherBanks: "¿Tu banco no está? Agrégalo después desde Cuentas.",
+    submit: "Crear cuentas",
+    saving: "Creando…",
+    skip: "Omitir por ahora",
+    errors: {
+      generic: "No pudimos crear las cuentas. Intenta de nuevo.",
+    },
+  },
   accounts: {
     total: "Total",
     totalConverted: "Incluye {currencies} con la tasa del {date}.",
@@ -165,6 +181,12 @@ export const esCO = {
         interestDayCount: "Días del año para el interés",
         inclusive: "Contar el día de la compra en el interés",
         inclusiveHint: "Así el cálculo se acerca más a los extractos de BBVA.",
+      },
+      preset: {
+        title: "Empezar desde un banco",
+        hint: "Llena el formulario por ti. Puedes cambiar todo.",
+        none: "Ninguno",
+        product: "Producto",
       },
       errors: {
         invalidName: "Escribe un nombre (máximo 60 caracteres).",

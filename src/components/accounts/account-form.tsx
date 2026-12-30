@@ -8,6 +8,7 @@ import { AccountTypeIcon } from "@/components/accounts/account-type-icon";
 import { CardSettingsFields } from "@/components/accounts/card-settings-fields";
 import { GmfField } from "@/components/accounts/gmf-field";
 import { InterestSettingsFields } from "@/components/accounts/interest-settings-fields";
+import { PresetPicker } from "@/components/accounts/preset-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,7 @@ import { engineKindOf } from "@/lib/finance/engine-settings";
 import { gmfCanApply } from "@/lib/finance/gmf";
 import { formatMoney } from "@/lib/finance/money";
 import type { Messages } from "@/lib/i18n";
+import { findPresetProduct, presetFormFields, type InstitutionPreset } from "@/lib/presets/schemas";
 
 export type AccountFormDefaults = {
   name: string;
@@ -32,11 +34,14 @@ export type AccountFormDefaults = {
   /** What the user types: positive "what you have" / "what you owe". */
   amount: string;
   openingDate: string;
-  color: (typeof ACCOUNT_COLORS)[number];
+  /** #rrggbb: a swatch, or the color of the preset the account started from. */
+  color: string;
   /** Every engine's fields; only the chosen type's are saved. */
   engine: EngineFormValues;
   /** "Esta cuenta cobra el 4×1000"; only saved for COP savings, checking and wallets. */
   paysGmf: boolean;
+  /** The preset the form was filled from (#74); saved when creating only. */
+  presetCode: string | null;
 };
 
 export function AccountForm({
@@ -44,15 +49,21 @@ export function AccountForm({
   accountId,
   defaults,
   locale,
+  presets = [],
 }: {
   messages: Messages["accounts"];
   /** Set when editing; omitted when creating. */
   accountId?: string;
   defaults: AccountFormDefaults;
   locale: string;
+  /** Institution presets offered when creating (#74); none when editing. */
+  presets?: readonly InstitutionPreset[];
 }) {
   const f = m.form;
   const [values, setValues] = useState(defaults);
+  const [presetChoice, setPresetChoice] = useState<{ code: string; type: AccountType } | null>(
+    null,
+  );
   const [error, setError] = useState<AccountErrorKey | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -61,6 +72,26 @@ export function AccountForm({
   const setEngine = <K extends keyof EngineFormValues>(key: K, value: EngineFormValues[K]) =>
     setValues((current) => ({ ...current, engine: { ...current.engine, [key]: value } }));
   const engineKind = engineKindOf(values.type);
+  // A preset's color isn't one of the swatches: offer it first.
+  const colors: readonly string[] = (ACCOUNT_COLORS as readonly string[]).includes(values.color)
+    ? ACCOUNT_COLORS
+    : [values.color, ...ACCOUNT_COLORS];
+
+  /** Fills the form from a preset product; the amount and date stay as typed. */
+  function applyPreset(choice: { preset: InstitutionPreset; type: AccountType } | null) {
+    if (!choice) {
+      setPresetChoice(null);
+      set("presetCode", null);
+      return;
+    }
+    const found = findPresetProduct(presets, choice.preset.code, choice.type);
+    if (!found) return;
+    setPresetChoice({ code: found.preset.code, type: found.product.type });
+    setValues((current) => ({
+      ...current,
+      ...presetFormFields(found.preset, found.product, m.types),
+    }));
+  }
 
   // Live preview of what the typed amount means ("25k" → $ 25.000).
   const preview = parseAccountForm({ ...values, name: values.name || "-" });
@@ -91,6 +122,16 @@ export function AccountForm({
         submit();
       }}
     >
+      {!accountId && presets.length > 0 ? (
+        <PresetPicker
+          presets={presets}
+          selected={presetChoice}
+          onSelect={applyPreset}
+          messages={f.preset}
+          typeLabels={m.types}
+        />
+      ) : null}
+
       <div className="flex flex-col gap-2">
         <Label htmlFor="account-name">{f.name}</Label>
         <Input
@@ -204,7 +245,7 @@ export function AccountForm({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium">{f.color}</legend>
         <div className="flex flex-wrap gap-2">
-          {ACCOUNT_COLORS.map((color) => (
+          {colors.map((color) => (
             <label
               key={color}
               className="flex size-11 cursor-pointer items-center justify-center rounded-full text-white has-focus-visible:ring-2 has-focus-visible:ring-ring/50 has-focus-visible:ring-offset-2"

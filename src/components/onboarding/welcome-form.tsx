@@ -39,7 +39,7 @@ export function WelcomeForm({
   function submit() {
     setError(null);
     startTransition(async () => {
-      // On success the action redirects home, so a result only comes back on error.
+      // On success the action redirects to the next step, so a result only comes back on error.
       const result = await completeOnboarding({
         name,
         currency,
