@@ -44,6 +44,7 @@ Full setup and local tips: `docs/DEVELOPMENT.md`. Update this list when scripts 
 - `pnpm test:e2e` — end-to-end tests in a real browser (needs `supabase start`; starts `pnpm dev` itself)
 - `pnpm build && pnpm start` — production build, for performance and Lighthouse checks (never measure `pnpm dev`)
 - `pnpm screenshots` — regenerate the README screenshots in `docs/screenshots/`
+- `pnpm splash` — regenerate the iOS splash screens in `public/splash/` (needs `rsvg-convert`)
 - `supabase start` — local Postgres + Auth
 - `supabase migration new <name>` — create a migration
 - `supabase db reset` — rebuild local DB from migrations + seed
