@@ -40,7 +40,7 @@ A mobile-first personal finance web app (installable PWA, iPhone first, works on
 | Dashboard | Net worth (base currency), accounts by group, budget summary, upcoming card due dates. |
 | PWA | Manifest, icons, standalone display, dark mode, iOS safe areas. iOS splash screens (one startup image per device size) in M4. |
 | i18n | UI strings in `es-CO` (default) and `en`. Number/date formatting by locale. |
-| Legal | Privacy policy + terms page (Ley 1581 de 2012). Account deletion that wipes all user data. *As built (#77):* `/privacy` and `/terms` (Spanish, binding) and `/privacy/en`, `/terms/en` (English translation), public to everyone (§10); linked from login ("Al continuar aceptas…", the consent Ley 1581 asks for before collecting data) and Settings. |
+| Legal | Privacy policy + terms page (Ley 1581 de 2012). Account deletion that wipes all user data. *As built (#77):* `/privacy` and `/terms` (Spanish, binding) and `/privacy/en`, `/terms/en` (English translation), public to everyone (§10); linked from login ("Al continuar aceptas…", the consent Ley 1581 asks for before collecting data) and Settings. *As built (#78):* Settings › "Eliminar cuenta" deletes the user and all their data (§10, ADR 0014). |
 
 ### 3.2 Explicitly out of v1 (roadmap)
 
@@ -496,9 +496,10 @@ Per month $m$, all values in base currency:
 - RLS on every user table; the service-role key is only used server-side in the cron route.
 - Gates read only what users can't write: `app_metadata` (ADR 0012), never `user_metadata`, which any signed-in user can change through the Auth API.
 - Account deletion deletes all rows (cascade) and the auth user.
+  - *As built (#78):* Settings › "Eliminar cuenta" explains what is erased and asks the user to type `ELIMINAR` (`DELETE` in English; case ignored). The server action calls `public.delete_my_account()`, a `security definer` function that takes no arguments and deletes only `auth.uid()` from `auth.users` (ADR 0014). No service-role key is involved. Every `public` table cascades from `auth.users`, and so do auth's own sessions and identities. Then the device is signed out and lands on `/login?deleted=1`, which confirms the deletion. `supabase/tests/delete_account.test.sql` checks that no rows remain in any user table and that other users are untouched.
 - No third-party analytics with financial data. Error reporting must scrub amounts and notes.
 - Privacy policy in Spanish referencing Ley 1581 de 2012 (habeas data).
-  - *As built (#77):* the proxy lets everyone, signed in or not, open `/privacy`, `/terms` and their `/en` versions (`isPublicPage` in `src/lib/auth/routes.ts`). The text lives in `src/lib/i18n/messages/legal/`. It names `wallet_co` as the responsible party, with no personal details. Requests go by replying to the sign-in code email, which comes from the owner's Gmail (ADR 0006), so no address is written in the repo. It lists the processors and where their servers are: Supabase (us-east-1), Vercel (US) and Gmail SMTP (sign-in codes). Because those servers are in the US, it also covers the international transfer. It states the Ley 1581 deadlines: 10 business days for queries, 15 for claims. Until #78 ships, account deletion is requested the same way.
+  - *As built (#77):* the proxy lets everyone, signed in or not, open `/privacy`, `/terms` and their `/en` versions (`isPublicPage` in `src/lib/auth/routes.ts`). The text lives in `src/lib/i18n/messages/legal/`. It names `wallet_co` as the responsible party, with no personal details. Requests go by replying to the sign-in code email, which comes from the owner's Gmail (ADR 0006), so no address is written in the repo. It lists the processors and where their servers are: Supabase (us-east-1), Vercel (US) and Gmail SMTP (sign-in codes). Because those servers are in the US, it also covers the international transfer. It states the Ley 1581 deadlines: 10 business days for queries, 15 for claims. Since #78, users delete their account themselves from Settings; asking by email still works.
 
 ## 11. Glossary (Colombian finance terms)
 

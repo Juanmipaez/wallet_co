@@ -109,7 +109,7 @@ export const legalEsCO = {
           "Puedes ver y corregir casi todos tus datos directamente en la app. Para cualquier otra solicitud, responde desde el correo de tu cuenta al correo con tu código de acceso y cuéntanos qué necesitas.",
           "Consultas (por ejemplo, saber qué datos tenemos): te respondemos en máximo 10 días hábiles. Si necesitamos más tiempo te avisamos el motivo, y respondemos en máximo 5 días hábiles más.",
           "Reclamos (corregir, borrar o revocar la autorización): te respondemos en máximo 15 días hábiles. Si necesitamos más tiempo te avisamos el motivo, y respondemos en máximo 8 días hábiles más.",
-          "Borrar tu cuenta elimina de forma definitiva tu perfil y todos tus datos financieros. Mientras llega la opción de hacerlo desde Ajustes, pídelo respondiendo a ese mismo correo.",
+          "Borrar tu cuenta elimina de forma definitiva tu perfil y todos tus datos financieros. Puedes hacerlo tú mismo en Ajustes › Eliminar cuenta, o pedirlo respondiendo a ese mismo correo.",
           "Si no quedas satisfecho con nuestra respuesta, puedes acudir a la SIC.",
         ],
       },
@@ -171,7 +171,7 @@ export const legalEsCO = {
       {
         title: "Cierre de la cuenta",
         body: [
-          "Puedes dejar de usar {app} y pedir que borremos tu cuenta cuando quieras. Podemos suspender una cuenta que incumpla estos términos. Si algún día cerramos el servicio, te avisaremos con anticipación razonable.",
+          "Puedes dejar de usar {app} y borrar tu cuenta cuando quieras, desde Ajustes. Podemos suspender una cuenta que incumpla estos términos. Si algún día cerramos el servicio, te avisaremos con anticipación razonable.",
         ],
       },
       {

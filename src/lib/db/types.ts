@@ -379,6 +379,9 @@ isOneToOne: false
 "create_transfer":
 { Args: { "amount_in_minor": number,"amount_out_minor": number,"date": string,"from_account_id": string,"fx_rate": number,"note"?: string,"to_account_id": string }; Returns: string
                            },
+"delete_my_account":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "fx_rates_on":
 { Args: { "p_date": string }; Returns: {
               "date": string,"quote": string,"rate_per_usd": string

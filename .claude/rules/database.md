@@ -16,6 +16,7 @@ paths:
 - Write policies as `(select auth.uid())`, not bare `auth.uid()`, so Postgres evaluates it once per query.
 - Trigger and `security definer` functions use `set search_path = ''` and `revoke execute … from public, anon, authenticated`.
 - Every table's RLS is covered by pgTAP tests in `supabase/tests/` (`pnpm test:db`, also run in CI).
+- A new user-owned table also goes in `pg_temp.rows_of` in `supabase/tests/delete_account.test.sql`, which checks account deletion (#78, ADR 0014) leaves no rows behind.
 - Global read-only tables (`fx_rates`, `institution_presets`): RLS enabled, `select` allowed to `authenticated`, no write policies (writes only via service role in the cron route).
 - Money columns are `bigint` minor units with a currency; rates are `numeric(12,8)`. Never `real`, `double precision` or `money`.
 - Index every foreign key and the hot paths: `transactions (user_id, account_id, date)`, `transactions (user_id, date)`, `transactions (user_id, category_id, date)`.

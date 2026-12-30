@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { parseLoginErrorParam, type LoginErrorKey } from "@/lib/auth/errors";
+import { ACCOUNT_DELETED_PARAM } from "@/lib/auth/routes";
 import { format, type Messages } from "@/lib/i18n";
 
 const RESEND_SECONDS = 60;
@@ -32,7 +33,10 @@ export function LoginForm({ messages: m }: { messages: Messages["login"] }) {
   const [error, setError] = useState<LoginErrorKey | null>(() =>
     parseLoginErrorParam(searchParams.get("error")),
   );
-  const [notice, setNotice] = useState<string | null>(null);
+  // After account deletion (#78) the login page confirms it until the next step.
+  const [notice, setNotice] = useState<string | null>(() =>
+    searchParams.get(ACCOUNT_DELETED_PARAM) === "1" ? m.accountDeleted : null,
+  );
   const [resendIn, setResendIn] = useState(0);
   const [isPending, startTransition] = useTransition();
 

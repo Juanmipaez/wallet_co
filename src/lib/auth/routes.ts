@@ -3,6 +3,10 @@ export const WELCOME_PATH = "/welcome";
 export const PRIVACY_PATH = "/privacy";
 export const TERMS_PATH = "/terms";
 
+/** Where account deletion (#78) lands: the login page, with a confirmation. */
+export const ACCOUNT_DELETED_PARAM = "deleted";
+export const ACCOUNT_DELETED_PATH = `${LOGIN_PATH}?${ACCOUNT_DELETED_PARAM}=1`;
+
 /**
  * Legal pages (#77): readable by anyone, signed in or not, so people can
  * read them before signing up.
